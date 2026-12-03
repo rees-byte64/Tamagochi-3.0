@@ -437,6 +437,21 @@
         { id: 2, name: 'Adult Puff', minAgeSec: 12 * 3600, baseRadius: 118, eyeScale: 0.96, furLen: 1.1 },
       ]);
 
+      // Canonical vital rates per second (shared by update(), suspended wall-time catch-up, and fastForward())
+      const VITAL_RATES_PER_SEC = Object.freeze({
+        awake: Object.freeze({
+          hunger: -11 / 3600,
+          energy: -9 / 3600,
+          happiness: -6 / 3600,
+          affection: -4 / 3600,
+          cleanliness: -5 / 3600,
+        }),
+        sleep: Object.freeze({
+          energy: 24 / 3600,
+          hunger: -6 / 3600,
+        }),
+      });
+
       const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
       const lerp = (a, b, t) => a + (b - a) * t;
       const hypot = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
@@ -793,6 +808,7 @@
           this.audio = audio;
           this.state = createInitialState();
           this.furLayers = this.buildFurTopology();
+          this.lastWallMs = Date.now();
           this.load();
           this.syncGrowthStage();
         }
@@ -931,12 +947,34 @@
               s.muted = data.muted;
               this.audio.setMuted(s.muted);
             }
+            if (Number.isFinite(data.savedAt) && data.savedAt > 0) {
+              const elapsedSec = clamp((Date.now() - data.savedAt) / 1000, 0, 30 * 86400);
+              if (elapsedSec > 0) {
+                this.advanceSimulationTime(elapsedSec);
+              }
+            }
             if (s.cleanliness < 75) {
               this.ensureMessSpots(Math.ceil((80 - s.cleanliness) / 18));
             }
           } catch (_) {
             // Corrupted storage safely ignored
           }
+        }
+
+        advanceSimulationTime(seconds) {
+          if (!Number.isFinite(seconds) || seconds <= 0) return;
+          const s = this.state;
+          s.ageSeconds += seconds;
+          const rates = s.isSleeping ? VITAL_RATES_PER_SEC.sleep : VITAL_RATES_PER_SEC.awake;
+          if (rates.hunger) s.hunger = clamp(s.hunger + rates.hunger * seconds, 0, 100);
+          if (rates.energy) s.energy = clamp(s.energy + rates.energy * seconds, 0, 100);
+          if (rates.happiness) s.happiness = clamp(s.happiness + rates.happiness * seconds, 0, 100);
+          if (rates.affection) s.affection = clamp(s.affection + rates.affection * seconds, 0, 100);
+          if (rates.cleanliness) s.cleanliness = clamp(s.cleanliness + rates.cleanliness * seconds, 0, 100);
+          if (s.cleanliness < 75) {
+            this.ensureMessSpots(Math.ceil((80 - s.cleanliness) / 18));
+          }
+          this.syncGrowthStage();
         }
 
         applySquash(sx, sy) {
@@ -1084,22 +1122,7 @@
 
         fastForward(hours = 2) {
           const s = this.state;
-          const sec = hours * 3600;
-          s.ageSeconds += sec;
-          if (s.isSleeping) {
-            s.energy = clamp(s.energy + hours * 24, 0, 100);
-            s.hunger = clamp(s.hunger - hours * 6, 0, 100);
-          } else {
-            s.hunger = clamp(s.hunger - hours * 11, 0, 100);
-            s.energy = clamp(s.energy - hours * 9, 0, 100);
-            s.happiness = clamp(s.happiness - hours * 6, 0, 100);
-            s.affection = clamp(s.affection - hours * 4, 0, 100);
-            s.cleanliness = clamp(s.cleanliness - hours * 5, 0, 100);
-          }
-          if (s.cleanliness < 75) {
-            this.ensureMessSpots(Math.ceil((80 - s.cleanliness) / 18));
-          }
-          this.syncGrowthStage();
+          this.advanceSimulationTime(hours * 3600);
           this.spawnBurst(s.x, s.y, 'sparkle', 8);
           this.audio.playBoop(1.35);
           this.save();
@@ -1222,27 +1245,21 @@
 
         update(rawDt) {
           const dt = Math.min(rawDt, 0.05);
+          const nowMs = Date.now();
+          const wallDt = Math.max(0, (nowMs - this.lastWallMs) / 1000);
+          this.lastWallMs = nowMs;
+
           const s = this.state;
           const stage = this.getStageSpec();
           const bodyR = stage.baseRadius;
 
           s.simTime += dt;
           s.frameCount += 1;
-          s.ageSeconds += dt;
-          this.syncGrowthStage();
 
-          // Passive vital evolution (gentle real-time pace)
-          if (s.isSleeping) {
-            s.energy = clamp(s.energy + dt * 0.45, 0, 100);
-            s.hunger = clamp(s.hunger - dt * 0.015, 0, 100);
-            s.sleepDepth = lerp(s.sleepDepth, 1, dt * 2.4);
-          } else {
-            s.hunger = clamp(s.hunger - dt * 0.032, 0, 100);
-            s.energy = clamp(s.energy - dt * 0.022, 0, 100);
-            s.happiness = clamp(s.happiness - dt * 0.018, 0, 100);
-            s.affection = clamp(s.affection - dt * 0.012, 0, 100);
-            s.sleepDepth = lerp(s.sleepDepth, 0, dt * 3.5);
-          }
+          // Reconcile full elapsed wall time (including background throttling/suspension) with canonical vital rates
+          const vitalDt = wallDt > 0.25 ? wallDt : dt;
+          this.advanceSimulationTime(vitalDt);
+          s.sleepDepth = lerp(s.sleepDepth, s.isSleeping ? 1 : 0, dt * (s.isSleeping ? 2.4 : 3.5));
 
           // Timers decay
           s.petHeat = Math.max(0, s.petHeat - dt * 0.75);
@@ -2965,8 +2982,22 @@
       }
       requestAnimationFrame(frame);
 
-      // Periodic auto-save
+      // Periodic auto-save + immediate save on background/close
       setInterval(() => sim.save(), 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          sim.save();
+        } else {
+          const nowMs = Date.now();
+          const missedSec = Math.max(0, (nowMs - sim.lastWallMs) / 1000);
+          sim.lastWallMs = nowMs;
+          if (missedSec > 0.25) {
+            sim.advanceSimulationTime(missedSec);
+            syncMenuButtons();
+          }
+        }
+      });
+      window.addEventListener('pagehide', () => sim.save());
 
       // Clean diagnostic hook for automated testing & ESP32 telemetry parity
       window.__COMPANION__ = {
