@@ -1,0 +1,3023 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#050507" />
+  <title>Puffball — 466×466 Circular AMOLED Companion</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23000000' stroke='%23f45db8' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23ff6ec7'/%3E%3Ccircle cx='26' cy='30' r='3.2' fill='%23ffffff'/%3E%3Ccircle cx='38' cy='30' r='3.2' fill='%23ffffff'/%3E%3Ccircle cx='26.5' cy='30' r='1.8' fill='%2316071c'/%3E%3Ccircle cx='38.5' cy='30' r='1.8' fill='%2316071c'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-page: #050507;
+      --bezel-outer: #1b1c22;
+      --bezel-mid: #0e0f13;
+      --bezel-rim: rgba(255, 255, 255, 0.09);
+      --menu-bg: rgba(18, 18, 24, 0.84);
+      --menu-border: rgba(255, 156, 227, 0.18);
+      --menu-text: #f3eaf7;
+      --menu-muted: #a698b5;
+      --accent-pink: #ff6ec7;
+      --accent-lavender: #b892ff;
+      --accent-active: rgba(244, 93, 184, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-page);
+      color: var(--menu-text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Full-bleed centered stage */
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(168, 68, 184, 0.06) 0%, rgba(5, 5, 7, 0) 58%),
+        var(--bg-page);
+    }
+
+    /* Top-left thin toggle menu bar (strictly outside/above the circular bezel) */
+    .top-menu {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      left: max(12px, env(safe-area-inset-left, 12px));
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--menu-bg);
+      border: 1px solid var(--menu-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      max-width: calc(100vw - 24px);
+      transition: padding 200ms ease, border-color 200ms ease;
+    }
+
+    .top-menu[data-open="true"] {
+      border-color: rgba(255, 156, 227, 0.34);
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--menu-text);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease, transform 120ms ease;
+    }
+
+    .menu-toggle:hover {
+      background: rgba(255, 156, 227, 0.14);
+    }
+
+    .menu-toggle:active {
+      transform: scale(0.95);
+    }
+
+    .menu-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-pink);
+      box-shadow: 0 0 8px var(--accent-pink);
+      flex-shrink: 0;
+    }
+
+    .menu-drawer {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      max-width: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: max-width 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+
+    .menu-drawer::-webkit-scrollbar {
+      display: none;
+    }
+
+    .top-menu[data-open="true"] .menu-drawer {
+      max-width: calc(100vw - 110px);
+      opacity: 1;
+      pointer-events: auto;
+      padding-left: 2px;
+      padding-right: 2px;
+    }
+
+    .menu-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+      margin: 0 2px;
+    }
+
+    .menu-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--menu-text);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 150ms ease, border-color 150ms ease, transform 110ms ease, color 150ms ease;
+    }
+
+    .menu-btn svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.85;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .menu-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .menu-btn:active {
+      transform: scale(0.93);
+    }
+
+    .menu-btn[aria-pressed="true"] {
+      background: var(--accent-active);
+      border-color: rgba(255, 110, 199, 0.48);
+      color: #ffd6f1;
+    }
+
+    .menu-btn .btn-label {
+      display: inline;
+    }
+
+    /* Sleek uninterrupted metallic circular bezel (no side buttons) */
+    .device-bezel {
+      position: relative;
+      width: min(88vw, 82dvh, 502px);
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      padding: clamp(12px, 3.2%, 18px);
+      background:
+        linear-gradient(140deg, #2b2d36 0%, #14151a 38%, #0a0b0e 72%, #1d1e25 100%);
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.85),
+        0 4px 16px rgba(0, 0, 0, 0.7),
+        inset 0 1.5px 1.5px rgba(255, 255, 255, 0.16),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 80ms linear;
+    }
+
+    .device-bezel::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+    }
+
+    .amoled-housing {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      overflow: hidden;
+      background: #000000;
+      box-shadow:
+        inset 0 0 0 2px #000000,
+        inset 0 0 18px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Subtle curved glass glare on top rim */
+    .amoled-housing::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle at 32% 14%,
+        rgba(255, 255, 255, 0.045) 0%,
+        rgba(255, 255, 255, 0.01) 24%,
+        rgba(255, 255, 255, 0) 48%
+      );
+      pointer-events: none;
+    }
+
+    #amoled-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #000000;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    /* Subtle gesture hint pill at very bottom, fades out after first interaction */
+    .gesture-hint {
+      position: fixed;
+      bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(18, 18, 24, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--menu-muted);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0.85;
+      transition: opacity 500ms ease;
+    }
+
+    .gesture-hint.hidden {
+      opacity: 0;
+    }
+
+    @media (max-width: 540px) {
+      .menu-btn .btn-label {
+        display: none;
+      }
+      .menu-btn {
+        width: 30px;
+        padding: 0;
+      }
+      .device-bezel {
+        width: min(92vw, 78dvh, 486px);
+      }
+      .gesture-hint {
+        font-size: 10px;
+      }
+    }
+
+    @media (max-height: 620px) {
+      .device-bezel {
+        width: min(82vw, 76dvh, 460px);
+      }
+      .gesture-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <!-- Top-Left Thin Toggle Menu Bar -->
+    <nav class="top-menu" id="top-menu" data-open="false" aria-label="Companion controls">
+      <button
+        type="button"
+        class="menu-toggle"
+        id="btn-menu-toggle"
+        aria-expanded="false"
+        aria-controls="menu-drawer"
+        title="Toggle companion menu"
+      >
+        <span class="menu-dot" aria-hidden="true"></span>
+        <span>PUFF</span>
+      </button>
+
+      <div class="menu-drawer" id="menu-drawer">
+        <button type="button" class="menu-btn" id="btn-feed" title="Feed a glowing treat">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 7c-3.8 0-6.5 2.7-6.5 6.4C5.5 17.5 8.5 20.5 12 20.5s6.5-3 6.5-7.1C18.5 9.7 15.8 7 12 7z" />
+            <path d="M12 7c0-2 1.2-3.5 3-4" />
+            <path d="M12 7c-1.4-1.3-2.9-1.5-4-1.2" />
+          </svg>
+          <span class="btn-label">Feed</span>
+        </button>
+
+        <button type="button" class="menu-btn" id="btn-praise" title="Compliment and praise">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 21s-7-4.4-9.2-8.4C1.2 9.6 2.8 5.5 6.5 5.5c2.1 0 3.7 1.2 4.5 2.7.8-1.5 2.4-2.7 4.5-2.7 3.7 0 5.3 4.1 3.7 7.1C19 16.6 12 21 12 21z" />
+          </svg>
+          <span class="btn-label">Praise</span>
+        </button>
+
+        <button type="button" class="menu-btn" id="btn-groom" title="Clean and fluff fur">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4L12 3z" />
+            <path d="M19 15l.9 2.2L22 18l-2.1.8L19 21l-.9-2.2L16 18l2.1-.8L19 15z" />
+          </svg>
+          <span class="btn-label">Groom</span>
+        </button>
+
+        <button type="button" class="menu-btn" id="btn-sleep" aria-pressed="false" title="Toggle sleep / night lights">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a6.8 6.8 0 0 0 11 11z" />
+          </svg>
+          <span class="btn-label">Sleep</span>
+        </button>
+
+        <span class="menu-sep" aria-hidden="true"></span>
+
+        <button type="button" class="menu-btn" id="btn-stats" aria-pressed="false" title="Toggle radial stats HUD">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3.5 2" />
+          </svg>
+          <span class="btn-label">Stats</span>
+        </button>
+
+        <button type="button" class="menu-btn" id="btn-fastforward" title="Fast-forward time (+2h) for testing">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="4 6 12 12 4 18 4 6" />
+            <polygon points="13 6 21 12 13 18 13 6" />
+          </svg>
+          <span class="btn-label">+2h</span>
+        </button>
+
+        <button type="button" class="menu-btn" id="btn-mute" aria-pressed="false" title="Toggle audio mute">
+          <svg id="icon-audio" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="4 9 9 9 14 5 14 19 9 15 4 15 4 9" />
+            <path d="M17.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M20 6a8.5 8.5 0 0 1 0 12" />
+          </svg>
+          <span class="btn-label" id="lbl-mute">Sound</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Circular 466x466 AMOLED Hardware Prototype Frame -->
+    <section class="device-bezel" id="device-bezel" aria-label="466 by 466 circular AMOLED display">
+      <div class="amoled-housing">
+        <canvas id="amoled-canvas" width="466" height="466"></canvas>
+      </div>
+    </section>
+
+    <div class="gesture-hint" id="gesture-hint">
+      Pet slowly · Tickle fast · Poke · Swipe in from edge for toys
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. HARDWARE & SIMULATION CONSTANTS (ESP32-S3 / LVGL Portable Spec)
+       * ===================================================================== */
+      const DISPLAY_SIZE = 466;
+      const CENTER = DISPLAY_SIZE * 0.5; // 233
+      const DISPLAY_RADIUS = 233;
+      const STORAGE_KEY = 'puffball_amoled_v1';
+
+      const PALETTE = Object.freeze({
+        bg: '#000000',
+        bodyInner: '#ff6ec7',
+        bodyOuter: '#c850c0',
+        bodyDeep: '#89278f',
+        halo: 'rgba(235, 110, 210, 0.22)',
+        haloSleep: 'rgba(130, 100, 225, 0.13)',
+        furPink: '#ff9ce3',
+        furRose: '#f45db8',
+        furLavender: '#9d7bff',
+        furPeriwinkle: '#b892ff',
+        irisTop: '#a844b8',
+        irisBottom: '#4a154b',
+        pupil: '#0c0410',
+        blush: 'rgba(255, 84, 168, 0.52)',
+        hudHunger: '#ff7eb6',
+        hudAffection: '#f45db8',
+        hudEnergy: '#9d7bff',
+        hudHappiness: '#ffd27d',
+      });
+
+      const GROWTH_STAGES = Object.freeze([
+        { id: 0, name: 'Baby Puff', minAgeSec: 0, baseRadius: 100, eyeScale: 1.04, furLen: 1.0 },
+        { id: 1, name: 'Juvenile Puff', minAgeSec: 4 * 3600, baseRadius: 110, eyeScale: 1.0, furLen: 1.05 },
+        { id: 2, name: 'Adult Puff', minAgeSec: 12 * 3600, baseRadius: 118, eyeScale: 0.96, furLen: 1.1 },
+      ]);
+
+      // Canonical vital rates per second (shared by update(), suspended wall-time catch-up, and fastForward())
+      const VITAL_RATES_PER_SEC = Object.freeze({
+        awake: Object.freeze({
+          hunger: -11 / 3600,
+          energy: -9 / 3600,
+          happiness: -6 / 3600,
+          affection: -4 / 3600,
+          cleanliness: -5 / 3600,
+        }),
+        sleep: Object.freeze({
+          energy: 24 / 3600,
+          hunger: -6 / 3600,
+        }),
+      });
+
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const hypot = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
+
+      /* =====================================================================
+       * 2. PROCEDURAL WEB AUDIO SYNTHESIZER (Zero external assets)
+       * ===================================================================== */
+      class AudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.purrGain = null;
+          this.purrOsc1 = null;
+          this.purrOsc2 = null;
+          this.purrLfo = null;
+          this.purrTarget = 0;
+          this.lastGiggleAt = 0;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        setMuted(muted) {
+          this.muted = Boolean(muted);
+          if (this.muted && this.purrGain && this.ctx) {
+            this.purrGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.04);
+          }
+        }
+
+        updatePurr(intensity) {
+          this.purrTarget = this.muted ? 0 : clamp(intensity, 0, 1);
+          if (this.purrTarget > 0.02) {
+            const ctx = this.ensureContext();
+            if (!ctx) return;
+            if (!this.purrGain) {
+              const master = ctx.createGain();
+              master.gain.value = 0;
+
+              const filter = ctx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.value = 260;
+
+              const osc1 = ctx.createOscillator();
+              osc1.type = 'triangle';
+              osc1.frequency.value = 72;
+
+              const osc2 = ctx.createOscillator();
+              osc2.type = 'sine';
+              osc2.frequency.value = 108;
+
+              const osc2Gain = ctx.createGain();
+              osc2Gain.gain.value = 0.4;
+
+              // 25 Hz purr flutter LFO
+              const lfo = ctx.createOscillator();
+              lfo.type = 'sine';
+              lfo.frequency.value = 25;
+              const lfoGain = ctx.createGain();
+              lfoGain.gain.value = 0.045;
+
+              const tremolo = ctx.createGain();
+              tremolo.gain.value = 0.09;
+
+              lfo.connect(lfoGain);
+              lfoGain.connect(tremolo.gain);
+
+              osc1.connect(filter);
+              osc2.connect(osc2Gain);
+              osc2Gain.connect(filter);
+              filter.connect(tremolo);
+              tremolo.connect(master);
+              master.connect(ctx.destination);
+
+              osc1.start();
+              osc2.start();
+              lfo.start();
+
+              this.purrGain = master;
+              this.purrOsc1 = osc1;
+              this.purrOsc2 = osc2;
+              this.purrLfo = lfo;
+            }
+            this.purrGain.gain.setTargetAtTime(this.purrTarget * 0.45, ctx.currentTime, 0.08);
+          } else if (this.purrGain && this.ctx) {
+            this.purrGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+          }
+        }
+
+        playBoop(pitchMul = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340 * pitchMul, now);
+          osc.frequency.exponentialRampToValueAtTime(620 * pitchMul, now + 0.07);
+          osc.frequency.exponentialRampToValueAtTime(430 * pitchMul, now + 0.15);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.17);
+        }
+
+        playGiggle() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const nowMs = performance.now();
+          if (nowMs - this.lastGiggleAt < 170) return;
+          this.lastGiggleAt = nowMs;
+
+          const now = ctx.currentTime;
+          const base = 560 + Math.random() * 190;
+          [0, 0.07].forEach((offset, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            const f0 = base + i * 120;
+            osc.frequency.setValueAtTime(f0, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 1.38, now + offset + 0.045);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 0.92, now + offset + 0.09);
+            gain.gain.setValueAtTime(0.001, now + offset);
+            gain.gain.linearRampToValueAtTime(0.085, now + offset + 0.014);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + offset + 0.095);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + offset);
+            osc.stop(now + offset + 0.1);
+          });
+        }
+
+        playPraise() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const t = now + idx * 0.065;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.08, t + 0.018);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.24);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.26);
+          });
+        }
+
+        playChomp() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(280, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.06);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.12);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.09, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+
+        playGroom() {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const notes = [698.46, 880, 1174.66];
+          notes.forEach((f, i) => {
+            const t = now + i * 0.08;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, t);
+            osc.frequency.exponentialRampToValueAtTime(f * 1.15, t + 0.14);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.065, t + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.19);
+          });
+        }
+
+        playSleepToggle(goingToSleep) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const seq = goingToSleep ? [523.25, 440, 349.23] : [349.23, 440, 587.33];
+          seq.forEach((f, i) => {
+            const t = now + i * 0.1;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(0.07, t + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.3);
+          });
+        }
+
+        playToyBounce(speedRatio = 0.6) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          const f = 460 + clamp(speedRatio, 0, 1) * 420;
+          osc.frequency.setValueAtTime(f, now);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.08);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.05 * clamp(speedRatio, 0.25, 1), now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        }
+      }
+
+      /* =====================================================================
+       * 3. SIMULATION STATE & ENGINE (Pure Math, LVGL / C++ Port Friendly)
+       * ===================================================================== */
+      function createInitialState() {
+        return {
+          // Core companion vitals (0..100)
+          hunger: 82,
+          affection: 76,
+          energy: 86,
+          happiness: 84,
+          cleanliness: 94,
+
+          // Lifecycle
+          ageSeconds: 0,
+          growthStage: 0, // 0=Baby, 1=Juvenile, 2=Adult
+          isSleeping: false,
+          showStatsHud: false,
+          muted: false,
+
+          // Soft-body kinematics (logical 466x466 space)
+          x: CENTER,
+          y: CENTER + 12,
+          vx: 0,
+          vy: 0,
+          homeX: CENTER,
+          homeY: CENTER + 12,
+          scaleX: 1,
+          scaleY: 1,
+          scaleVx: 0,
+          scaleVy: 0,
+          tilt: 0,
+          tiltVel: 0,
+
+          // Expression & micro-state timers
+          mood: 'content',
+          expression: 'curious',
+          mouthState: 'none', // 'none' | 'giggle' | 'chew' | 'yawn' | 'chirp'
+          mouthTimer: 0,
+          blush: 0,
+          sleepDepth: 0,
+          breathPhase: 0,
+          simTime: 0,
+          frameCount: 0,
+
+          // Eyes & gaze tracking
+          gazeX: 0,
+          gazeY: 0,
+          gazeTargetX: 0,
+          gazeTargetY: 0,
+          blinkTimer: 2.6,
+          blinkProgress: 0, // 0 = open, 1 = closed
+
+          // Gesture reactivity
+          petHeat: 0,
+          tickleHeat: 0,
+          praiseTimer: 0,
+          startleTimer: 0,
+          dizzyTimer: 0,
+          groomTimer: 0,
+          yawnTimer: 0,
+          eatTimer: 0,
+          pokeStreak: 0,
+          lastPokeTime: -10,
+          screenTremor: 0,
+
+          // Local fur touch deformation & secondary spring physics
+          touchActive: false,
+          touchX: CENTER,
+          touchY: CENTER,
+          touchSpeed: 0,
+          furPuffBoost: 0,
+          furLagX: 0,
+          furLagY: 0,
+          furLagVx: 0,
+          furLagVy: 0,
+          furFlare: 0,
+          furFlareVel: 0,
+          furRippleAmp: 0,
+          furRipplePhase: 0,
+          furRippleAngle: 0,
+
+          // Autonomous wander target
+          wanderTimer: 2.5,
+          wanderOffsetX: 0,
+          wanderOffsetY: 0,
+
+          // Dynamic entities
+          foods: [],
+          toys: [],
+          particles: [],
+          messSpots: [],
+          nightStars: Array.from({ length: 24 }, (_, i) => {
+            const ang = (i * 2.39996) % (Math.PI * 2);
+            const r = 138 + ((i * 37) % 82);
+            return {
+              x: CENTER + Math.cos(ang) * r,
+              y: CENTER + Math.sin(ang) * r,
+              size: 0.9 + (i % 3) * 0.65,
+              phase: i * 1.1,
+            };
+          }),
+        };
+      }
+
+      class CompanionSimulation {
+        constructor(audio) {
+          this.audio = audio;
+          this.state = createInitialState();
+          this.furLayers = this.buildFurTopology();
+          this.lastWallMs = Date.now();
+          this.load();
+          this.syncGrowthStage();
+        }
+
+        buildFurTopology() {
+          // Deterministic seeded PRNG for consistent, lush photographic fur matching reference
+          let seed = 42073;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+
+          // Lavender/periwinkle mottled zones (normalized -1..1) matching reference placement
+          const lavenderPatches = [
+            { x: -0.20, y: -0.68, r: 0.34 },
+            { x: 0.44, y: -0.54, r: 0.32 },
+            { x: -0.66, y: 0.34, r: 0.38 },
+            { x: -0.24, y: 0.62, r: 0.32 },
+            { x: 0.44, y: 0.56, r: 0.36 },
+            { x: 0.72, y: 0.14, r: 0.28 },
+          ];
+
+          const lavenderStrength = (nx, ny) => {
+            let best = 0;
+            for (const p of lavenderPatches) {
+              const d = hypot(nx - p.x, ny - p.y);
+              if (d < p.r) {
+                const v = 1 - d / p.r;
+                if (v > best) best = v;
+              }
+            }
+            // Directional lock-streak modulation aligned radially from center
+            const ang = Math.atan2(ny, nx);
+            const streak = 0.5 + 0.5 * Math.sin(ang * 14 + hypot(nx, ny) * 4.5);
+            return clamp(best * (0.45 + streak * 0.85), 0, 1);
+          };
+
+          // Real-time touch-reactive foreground strands (~125 strands for finger combing, tickle puff, & breathing sway)
+          const liveStrands = [];
+          for (let i = 0; i < 125; i++) {
+            const angle = (i / 125) * Math.PI * 2 + (rand() - 0.5) * 0.04;
+            const nx = Math.cos(angle);
+            const ny = Math.sin(angle);
+            const lav = lavenderStrength(nx * 0.9, ny * 0.9);
+            const isWhisker = i % 5 === 0;
+            liveStrands.push({
+              angle,
+              baseR: 0.86 + rand() * 0.14,
+              len: (isWhisker ? 0.28 : 0.17) + rand() * 0.09,
+              curve: (rand() - 0.5) * 0.42 + (ny > 0.08 ? 0.14 * Math.sign(nx || 1) : 0),
+              phase: rand() * Math.PI * 2,
+              width: isWhisker ? 0.75 : 1.05,
+              bucket:
+                lav > 0.36
+                  ? rand() > 0.42
+                    ? 'lavBright'
+                    : 'lavDeep'
+                  : isWhisker
+                    ? 'tipLight'
+                    : ny < -0.15
+                      ? 'pinkLight'
+                      : ny > 0.35
+                        ? 'roseDeep'
+                        : 'pinkMid',
+            });
+          }
+
+          return {
+            lavenderPatches,
+            lavenderStrength,
+            liveStrands,
+            bakeSeed: 918273,
+          };
+        }
+
+        getStageSpec() {
+          return GROWTH_STAGES[this.state.growthStage] || GROWTH_STAGES[0];
+        }
+
+        syncGrowthStage() {
+          const age = this.state.ageSeconds;
+          let stage = 0;
+          for (let i = GROWTH_STAGES.length - 1; i >= 0; i--) {
+            if (age >= GROWTH_STAGES[i].minAgeSec) {
+              stage = i;
+              break;
+            }
+          }
+          if (stage > this.state.growthStage) {
+            this.state.growthStage = stage;
+            this.spawnBurst(this.state.x, this.state.y, 'sparkle', 18);
+            this.applySquash(1.24, 0.78);
+            this.audio.playPraise();
+          } else {
+            this.state.growthStage = stage;
+          }
+        }
+
+        save() {
+          try {
+            const s = this.state;
+            const payload = {
+              hunger: Math.round(s.hunger * 10) / 10,
+              affection: Math.round(s.affection * 10) / 10,
+              energy: Math.round(s.energy * 10) / 10,
+              happiness: Math.round(s.happiness * 10) / 10,
+              cleanliness: Math.round(s.cleanliness * 10) / 10,
+              ageSeconds: Math.round(s.ageSeconds),
+              isSleeping: Boolean(s.isSleeping),
+              showStatsHud: Boolean(s.showStatsHud),
+              muted: Boolean(s.muted),
+              savedAt: Date.now(),
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          } catch (_) {
+            // Ignore storage quota or private-mode errors
+          }
+        }
+
+        load() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return;
+            const data = JSON.parse(raw);
+            if (!data || typeof data !== 'object') return;
+            const s = this.state;
+            if (Number.isFinite(data.hunger)) s.hunger = clamp(data.hunger, 0, 100);
+            if (Number.isFinite(data.affection)) s.affection = clamp(data.affection, 0, 100);
+            if (Number.isFinite(data.energy)) s.energy = clamp(data.energy, 0, 100);
+            if (Number.isFinite(data.happiness)) s.happiness = clamp(data.happiness, 0, 100);
+            if (Number.isFinite(data.cleanliness)) s.cleanliness = clamp(data.cleanliness, 0, 100);
+            if (Number.isFinite(data.ageSeconds)) s.ageSeconds = Math.max(0, data.ageSeconds);
+            if (typeof data.isSleeping === 'boolean') s.isSleeping = data.isSleeping;
+            if (typeof data.showStatsHud === 'boolean') s.showStatsHud = data.showStatsHud;
+            if (typeof data.muted === 'boolean') {
+              s.muted = data.muted;
+              this.audio.setMuted(s.muted);
+            }
+            if (Number.isFinite(data.savedAt) && data.savedAt > 0) {
+              const elapsedSec = clamp((Date.now() - data.savedAt) / 1000, 0, 30 * 86400);
+              if (elapsedSec > 0) {
+                this.advanceSimulationTime(elapsedSec);
+              }
+            }
+            if (s.cleanliness < 75) {
+              this.ensureMessSpots(Math.ceil((80 - s.cleanliness) / 18));
+            }
+          } catch (_) {
+            // Corrupted storage safely ignored
+          }
+        }
+
+        advanceSimulationTime(seconds) {
+          if (!Number.isFinite(seconds) || seconds <= 0) return;
+          const s = this.state;
+          s.ageSeconds += seconds;
+          const rates = s.isSleeping ? VITAL_RATES_PER_SEC.sleep : VITAL_RATES_PER_SEC.awake;
+          if (rates.hunger) s.hunger = clamp(s.hunger + rates.hunger * seconds, 0, 100);
+          if (rates.energy) s.energy = clamp(s.energy + rates.energy * seconds, 0, 100);
+          if (rates.happiness) s.happiness = clamp(s.happiness + rates.happiness * seconds, 0, 100);
+          if (rates.affection) s.affection = clamp(s.affection + rates.affection * seconds, 0, 100);
+          if (rates.cleanliness) s.cleanliness = clamp(s.cleanliness + rates.cleanliness * seconds, 0, 100);
+          if (s.cleanliness < 75) {
+            this.ensureMessSpots(Math.ceil((80 - s.cleanliness) / 18));
+          }
+          this.syncGrowthStage();
+        }
+
+        applySquash(sx, sy) {
+          this.state.scaleX = sx;
+          this.state.scaleY = sy;
+        }
+
+        addImpulse(vx, vy, sx = 0, sy = 0) {
+          this.state.vx += vx;
+          this.state.vy += vy;
+          this.state.scaleVx += sx;
+          this.state.scaleVy += sy;
+          this.state.furLagVx -= vx * 0.14;
+          this.state.furLagVy -= vy * 0.14;
+          this.state.furFlareVel += (Math.abs(sx) + Math.abs(sy)) * 0.42;
+        }
+
+        spawnParticle(x, y, type, vx, vy) {
+          if (this.state.particles.length > 72) {
+            this.state.particles.shift();
+          }
+          const colors =
+            type === 'heart'
+              ? ['#ff6ec7', '#ff9ce3', '#f45db8']
+              : type === 'zzz'
+                ? ['#b892ff', '#9d7bff']
+                : type === 'crumb'
+                  ? ['#ffd27d', '#ff9ce3']
+                  : ['#ffffff', '#ff9ce3', '#b892ff', '#ffd27d'];
+          this.state.particles.push({
+            x,
+            y,
+            vx: vx ?? (Math.random() - 0.5) * 65,
+            vy: vy ?? (-45 - Math.random() * 55),
+            type,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            size: type === 'heart' ? 7 + Math.random() * 5 : type === 'zzz' ? 11 + Math.random() * 5 : 3.5 + Math.random() * 4.5,
+            life: 0,
+            maxLife: type === 'zzz' ? 2.1 : 0.85 + Math.random() * 0.65,
+            rot: (Math.random() - 0.5) * 0.6,
+          });
+        }
+
+        spawnBurst(x, y, type, count = 8) {
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+            const spd = 45 + Math.random() * 85;
+            this.spawnParticle(
+              x + Math.cos(ang) * 14,
+              y + Math.sin(ang) * 14,
+              type,
+              Math.cos(ang) * spd,
+              Math.sin(ang) * spd - 24
+            );
+          }
+        }
+
+        ensureMessSpots(targetCount) {
+          while (this.state.messSpots.length < clamp(targetCount, 0, 5)) {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 0.25 + Math.random() * 0.55;
+            this.state.messSpots.push({
+              ang,
+              dist,
+              size: 4 + Math.random() * 3.5,
+              hue: Math.random() > 0.5 ? '#c792ea' : '#f7b267',
+            });
+          }
+        }
+
+        // --- Menu Actions ---
+        triggerFeed() {
+          const s = this.state;
+          if (s.isSleeping) {
+            this.toggleSleep(false);
+          }
+          if (s.foods.length >= 3) return;
+          const treatTypes = ['starberry', 'mochi', 'nebula'];
+          const kind = treatTypes[Math.floor(Math.random() * treatTypes.length)];
+          s.foods.push({
+            x: CENTER + (Math.random() - 0.5) * 90,
+            y: 52,
+            vx: (Math.random() - 0.5) * 40,
+            vy: 30,
+            radius: 15,
+            kind,
+            rot: 0,
+            eaten: false,
+          });
+          s.startleTimer = 0;
+          this.addImpulse(0, -45, -0.4, 0.5);
+          this.audio.playBoop(1.22);
+        }
+
+        triggerPraise() {
+          const s = this.state;
+          if (s.isSleeping) this.toggleSleep(false);
+          s.affection = clamp(s.affection + 9, 0, 100);
+          s.happiness = clamp(s.happiness + 10, 0, 100);
+          s.praiseTimer = 2.6;
+          s.blush = 1;
+          s.mouthState = 'chirp';
+          s.mouthTimer = 0.7;
+          this.addImpulse(0, -145, -1.6, 2.0);
+          this.state.tiltVel += (Math.random() > 0.5 ? 1 : -1) * 5.2;
+          this.spawnBurst(s.x, s.y - 24, 'heart', 7);
+          this.spawnBurst(s.x, s.y - 10, 'sparkle', 9);
+          this.audio.playPraise();
+          this.save();
+        }
+
+        triggerGroom() {
+          const s = this.state;
+          if (s.isSleeping) this.toggleSleep(false);
+          s.cleanliness = 100;
+          s.happiness = clamp(s.happiness + 7, 0, 100);
+          s.affection = clamp(s.affection + 4, 0, 100);
+          s.messSpots = [];
+          s.groomTimer = 1.65;
+          s.furPuffBoost = 1.0;
+          this.addImpulse(0, -65, 1.4, -1.1);
+          this.spawnBurst(s.x, s.y, 'sparkle', 14);
+          this.audio.playGroom();
+          this.save();
+        }
+
+        toggleSleep(forceState) {
+          const s = this.state;
+          const next = typeof forceState === 'boolean' ? forceState : !s.isSleeping;
+          if (next === s.isSleeping) return;
+          s.isSleeping = next;
+          if (!next) {
+            s.yawnTimer = 1.15;
+            s.mouthState = 'yawn';
+            s.mouthTimer = 1.15;
+            this.addImpulse(0, -70, -0.8, 1.2);
+          } else {
+            s.tickleHeat = 0;
+            s.petHeat = 0;
+            s.dizzyTimer = 0;
+          }
+          this.audio.playSleepToggle(next);
+          this.save();
+        }
+
+        fastForward(hours = 2) {
+          const s = this.state;
+          this.advanceSimulationTime(hours * 3600);
+          this.spawnBurst(s.x, s.y, 'sparkle', 8);
+          this.audio.playBoop(1.35);
+          this.save();
+        }
+
+        // --- Edge-Swipe Toys ---
+        spawnToyFromEdge(x, y, vx, vy) {
+          const s = this.state;
+          if (s.isSleeping) this.toggleSleep(false);
+          if (s.toys.length >= 2) s.toys.shift();
+          const kinds = ['starball', 'orb', 'bubble'];
+          const kind = kinds[Math.floor(Math.random() * kinds.length)];
+          s.toys.push({
+            x,
+            y,
+            vx: clamp(vx, -420, 420),
+            vy: clamp(vy, -420, 420),
+            radius: kind === 'bubble' ? 18 : 15,
+            kind,
+            rot: 0,
+            life: 0,
+            maxLife: 11.5,
+          });
+          this.spawnBurst(x, y, 'sparkle', 6);
+          this.audio.playToyBounce(0.9);
+        }
+
+        // --- Direct Touch Gestures ---
+        handlePoke(x, y) {
+          const s = this.state;
+          if (s.isSleeping) {
+            this.toggleSleep(false);
+            return;
+          }
+          const dx = s.x - x;
+          const dy = s.y - y;
+          const dist = Math.max(1, hypot(dx, dy));
+          s.furRippleAmp = 1.0;
+          s.furRipplePhase = 0;
+          s.furRippleAngle = Math.atan2(y - s.y, x - s.x);
+
+          if (s.simTime - s.lastPokeTime < 0.75) {
+            s.pokeStreak += 1;
+          } else {
+            s.pokeStreak = 1;
+          }
+          s.lastPokeTime = s.simTime;
+
+          if (s.pokeStreak >= 4) {
+            s.dizzyTimer = 2.5;
+            s.pokeStreak = 0;
+            this.addImpulse((dx / dist) * 140, (dy / dist) * 140 - 60, 2.2, -1.8);
+            this.spawnBurst(s.x, s.y - 36, 'sparkle', 8);
+            this.audio.playBoop(0.72);
+          } else {
+            s.startleTimer = 0.65;
+            s.mouthState = 'chirp';
+            s.mouthTimer = 0.35;
+            s.happiness = clamp(s.happiness + 1.5, 0, 100);
+            this.addImpulse((dx / dist) * 120, (dy / dist) * 120 - 80, 1.8, -1.6);
+            this.spawnBurst(x, y, 'sparkle', 5);
+            this.audio.playBoop(1.0 + Math.random() * 0.25);
+          }
+        }
+
+        handleRub(x, y, speed, isTickle, dt) {
+          const s = this.state;
+          if (s.isSleeping) {
+            if (isTickle) this.toggleSleep(false);
+            return;
+          }
+          s.touchX = x;
+          s.touchY = y;
+          s.touchSpeed = speed;
+
+          if (isTickle) {
+            s.tickleHeat = clamp(s.tickleHeat + dt * 3.4, 0, 1.4);
+            s.petHeat = Math.max(0, s.petHeat - dt * 1.5);
+            s.happiness = clamp(s.happiness + dt * 8.5, 0, 100);
+            s.affection = clamp(s.affection + dt * 3.5, 0, 100);
+            s.energy = clamp(s.energy - dt * 1.2, 0, 100);
+            s.furPuffBoost = clamp(s.furPuffBoost + dt * 4.5, 0, 1.2);
+            s.blush = clamp(s.blush + dt * 2.5, 0, 1);
+            s.mouthState = 'giggle';
+            s.mouthTimer = 0.38;
+            s.screenTremor = 0.75;
+
+            // Frantic joyful hopping & squishing
+            if (Math.random() < dt * 14) {
+              this.addImpulse((Math.random() - 0.5) * 160, -110 - Math.random() * 90, 2.2, -2.0);
+              this.spawnParticle(
+                s.x + (Math.random() - 0.5) * 70,
+                s.y - 30 - Math.random() * 30,
+                Math.random() > 0.45 ? 'sparkle' : 'heart'
+              );
+              this.audio.playGiggle();
+              if (navigator.vibrate) navigator.vibrate(10);
+            }
+          } else {
+            // Slow gentle rubbing / petting
+            s.petHeat = clamp(s.petHeat + dt * 2.4, 0, 1.3);
+            s.tickleHeat = Math.max(0, s.tickleHeat - dt * 2.2);
+            s.affection = clamp(s.affection + dt * 6.5, 0, 100);
+            s.happiness = clamp(s.happiness + dt * 5.0, 0, 100);
+            s.blush = clamp(s.blush + dt * 1.4, 0, 0.85);
+            s.screenTremor = 0.25;
+
+            if (Math.random() < dt * 4.8) {
+              this.spawnParticle(
+                x + (Math.random() - 0.5) * 28,
+                y - 12,
+                'heart',
+                (Math.random() - 0.5) * 28,
+                -42 - Math.random() * 35
+              );
+              if (navigator.vibrate) navigator.vibrate(6);
+            }
+          }
+        }
+
+        update(rawDt) {
+          const dt = Math.min(rawDt, 0.05);
+          const nowMs = Date.now();
+          const wallDt = Math.max(0, (nowMs - this.lastWallMs) / 1000);
+          this.lastWallMs = nowMs;
+
+          const s = this.state;
+          const stage = this.getStageSpec();
+          const bodyR = stage.baseRadius;
+
+          s.simTime += dt;
+          s.frameCount += 1;
+
+          // Reconcile full elapsed wall time (including background throttling/suspension) with canonical vital rates
+          const vitalDt = wallDt > 0.25 ? wallDt : dt;
+          this.advanceSimulationTime(vitalDt);
+          s.sleepDepth = lerp(s.sleepDepth, s.isSleeping ? 1 : 0, dt * (s.isSleeping ? 2.4 : 3.5));
+
+          // Timers decay
+          s.petHeat = Math.max(0, s.petHeat - dt * 0.75);
+          s.tickleHeat = Math.max(0, s.tickleHeat - dt * 1.4);
+          s.praiseTimer = Math.max(0, s.praiseTimer - dt);
+          s.startleTimer = Math.max(0, s.startleTimer - dt);
+          s.dizzyTimer = Math.max(0, s.dizzyTimer - dt);
+          s.groomTimer = Math.max(0, s.groomTimer - dt);
+          s.yawnTimer = Math.max(0, s.yawnTimer - dt);
+          s.eatTimer = Math.max(0, s.eatTimer - dt);
+          s.mouthTimer = Math.max(0, s.mouthTimer - dt);
+          if (s.mouthTimer <= 0) s.mouthState = 'none';
+          s.furPuffBoost = Math.max(0, s.furPuffBoost - dt * 1.3);
+          s.screenTremor = Math.max(0, s.screenTremor - dt * 3.2);
+          s.blush = lerp(
+            s.blush,
+            s.praiseTimer > 0 ? 0.95 : s.petHeat > 0.25 ? 0.65 : s.tickleHeat > 0.25 ? 0.85 : 0,
+            dt * 3.0
+          );
+
+          // Continuous purr audio while petting
+          this.audio.updatePurr(s.petHeat > 0.2 ? Math.min(1, s.petHeat) : 0);
+
+          // Breathing rhythm
+          const breathSpeed = s.isSleeping ? 1.45 : s.tickleHeat > 0.2 ? 5.2 : 2.35;
+          s.breathPhase += dt * breathSpeed;
+
+          // Sleeping Zzz particles
+          if (s.isSleeping && s.sleepDepth > 0.7 && Math.random() < dt * 0.85) {
+            this.spawnParticle(s.x + 36, s.y - bodyR * 0.62, 'zzz', 14 + Math.random() * 14, -26 - Math.random() * 16);
+          }
+
+          // Autonomous gentle wandering when awake and idle
+          s.wanderTimer -= dt;
+          if (s.wanderTimer <= 0) {
+            s.wanderTimer = 2.6 + Math.random() * 3.0;
+            if (!s.isSleeping && !s.touchActive && s.foods.length === 0 && s.toys.length === 0) {
+              const ang = Math.random() * Math.PI * 2;
+              const rad = Math.random() * 34;
+              s.wanderOffsetX = Math.cos(ang) * rad;
+              s.wanderOffsetY = Math.sin(ang) * rad * 0.7;
+              if (s.energy < 32 && Math.random() < 0.45) {
+                s.yawnTimer = 1.2;
+                s.mouthState = 'yawn';
+                s.mouthTimer = 1.2;
+              }
+            } else {
+              s.wanderOffsetX = 0;
+              s.wanderOffsetY = 0;
+            }
+          }
+
+          // Determine point of interest (Food > Toy > Pointer > Wander)
+          let poiX = CENTER + s.wanderOffsetX * 1.4;
+          let poiY = CENTER + s.wanderOffsetY * 1.4;
+          let leanStrength = 0.08;
+
+          if (s.foods.length > 0) {
+            poiX = s.foods[0].x;
+            poiY = s.foods[0].y;
+            leanStrength = 0.34;
+          } else if (s.toys.length > 0) {
+            poiX = s.toys[0].x;
+            poiY = s.toys[0].y;
+            leanStrength = 0.3;
+          } else if (s.touchActive) {
+            poiX = s.touchX;
+            poiY = s.touchY;
+            leanStrength = 0.22;
+          }
+
+          const targetHomeX = s.isSleeping ? CENTER : CENTER + clamp((poiX - CENTER) * leanStrength, -48, 48);
+          const targetHomeY = s.isSleeping ? CENTER + 18 : CENTER + 10 + clamp((poiY - CENTER) * leanStrength, -40, 42);
+          s.homeX = lerp(s.homeX, targetHomeX, dt * 4.5);
+          s.homeY = lerp(s.homeY, targetHomeY, dt * 4.5);
+
+          // Soft-body positional spring-damper
+          const kPos = 26;
+          const dPos = 6.2;
+          const ax = (s.homeX - s.x) * kPos - s.vx * dPos;
+          const ay = (s.homeY - s.y) * kPos - s.vy * dPos;
+          s.vx += ax * dt;
+          s.vy += ay * dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+
+          // Keep puffball inside circular AMOLED glass with bouncy soft-body rim collision
+          const maxCenterDist = DISPLAY_RADIUS - bodyR - 14;
+          const fromCenterX = s.x - CENTER;
+          const fromCenterY = s.y - CENTER;
+          const distFromCenter = hypot(fromCenterX, fromCenterY);
+          if (distFromCenter > maxCenterDist) {
+            const nx = fromCenterX / distFromCenter;
+            const ny = fromCenterY / distFromCenter;
+            s.x = CENTER + nx * maxCenterDist;
+            s.y = CENTER + ny * maxCenterDist;
+            const vn = s.vx * nx + s.vy * ny;
+            if (vn > 0) {
+              s.vx -= 1.65 * vn * nx;
+              s.vy -= 1.65 * vn * ny;
+              const impact = clamp(vn / 260, 0.08, 0.3);
+              s.scaleVx += Math.abs(ny) * impact * 4 - Math.abs(nx) * impact * 4;
+              s.scaleVy += Math.abs(nx) * impact * 4 - Math.abs(ny) * impact * 4;
+              this.audio.playBoop(0.88);
+            }
+          }
+
+          // Squash & stretch spring-damper
+          const breathScale = Math.sin(s.breathPhase) * (s.isSleeping ? 0.032 : 0.022);
+          const targetSx = 1 + breathScale + (s.petHeat > 0.25 ? 0.06 : 0);
+          const targetSy = 1 - breathScale * 0.85 - (s.petHeat > 0.25 ? 0.055 : 0);
+          const kScale = 95;
+          const dScale = 9.5;
+          s.scaleVx += ((targetSx - s.scaleX) * kScale - s.scaleVx * dScale) * dt;
+          s.scaleVy += ((targetSy - s.scaleY) * kScale - s.scaleVy * dScale) * dt;
+          s.scaleX = clamp(s.scaleX + s.scaleVx * dt, 0.72, 1.34);
+          s.scaleY = clamp(s.scaleY + s.scaleVy * dt, 0.72, 1.34);
+
+          // Tilt spring
+          const targetTilt = clamp(s.vx * 0.0008 + (poiX - s.x) * 0.00045, -0.24, 0.24);
+          s.tiltVel += ((targetTilt - s.tilt) * 45 - s.tiltVel * 7.5) * dt;
+          s.tilt += s.tiltVel * dt;
+
+          // Secondary Fur Spring Physics (inertial lag, radial bounce flare, & wave ripple)
+          const kFurLag = 68;
+          const dFurLag = 4.6; // Underdamped for playful bouncy jiggle
+          s.furLagVx += ((-s.furLagX) * kFurLag - s.furLagVx * dFurLag - ax * 0.14) * dt;
+          s.furLagVy += ((-s.furLagY) * kFurLag - s.furLagVy * dFurLag - ay * 0.14) * dt;
+          s.furLagX = clamp(s.furLagX + s.furLagVx * dt, -16, 16);
+          s.furLagY = clamp(s.furLagY + s.furLagVy * dt, -16, 16);
+
+          const targetFlare = (s.tickleHeat > 0.2 ? 0.09 : 0) + Math.sin(s.breathPhase - 0.55) * 0.022;
+          const kFlare = 115;
+          const dFlare = 5.8;
+          s.furFlareVel += ((targetFlare - s.furFlare) * kFlare - s.furFlareVel * dFlare + (s.scaleVx + s.scaleVy) * 0.08) * dt;
+          s.furFlare = clamp(s.furFlare + s.furFlareVel * dt, -0.14, 0.24);
+
+          s.furRippleAmp = Math.max(0, s.furRippleAmp - dt * 1.85);
+          s.furRipplePhase += dt * 18;
+
+          // Eye gaze tracking
+          const gx = clamp((poiX - s.x) / 135, -1, 1);
+          const gy = clamp((poiY - s.y) / 135, -1, 1);
+          s.gazeTargetX = s.isSleeping ? 0 : gx;
+          s.gazeTargetY = s.isSleeping ? 0.25 : gy;
+          s.gazeX = lerp(s.gazeX, s.gazeTargetX, dt * 11);
+          s.gazeY = lerp(s.gazeY, s.gazeTargetY, dt * 11);
+
+          // Natural blinking
+          s.blinkTimer -= dt;
+          if (s.blinkTimer <= 0) {
+            s.blinkProgress += dt * 11;
+            if (s.blinkProgress >= 2) {
+              s.blinkProgress = 0;
+              s.blinkTimer = 2.2 + Math.random() * 3.4;
+            }
+          }
+
+          // Update falling food treats
+          for (let i = s.foods.length - 1; i >= 0; i--) {
+            const f = s.foods[i];
+            f.vy += 320 * dt;
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.rot += f.vx * 0.02 * dt;
+
+            // Keep inside circular rim
+            const fdx = f.x - CENTER;
+            const fdy = f.y - CENTER;
+            const fd = hypot(fdx, fdy);
+            const maxFd = DISPLAY_RADIUS - f.radius - 10;
+            if (fd > maxFd) {
+              const nx = fdx / fd;
+              const ny = fdy / fd;
+              f.x = CENTER + nx * maxFd;
+              f.y = CENTER + ny * maxFd;
+              const vn = f.vx * nx + f.vy * ny;
+              if (vn > 0) {
+                f.vx -= 1.55 * vn * nx;
+                f.vy -= 1.55 * vn * ny;
+              }
+            }
+
+            // Check if puffball catches/eats the treat
+            const distToPet = hypot(f.x - s.x, f.y - s.y);
+            if (distToPet < bodyR * 0.78 + f.radius) {
+              s.foods.splice(i, 1);
+              s.hunger = clamp(s.hunger + 22, 0, 100);
+              s.happiness = clamp(s.happiness + 8, 0, 100);
+              s.cleanliness = clamp(s.cleanliness - 9, 0, 100);
+              s.eatTimer = 1.4;
+              s.mouthState = 'chew';
+              s.mouthTimer = 1.4;
+              if (s.cleanliness < 84) {
+                this.ensureMessSpots(Math.min(4, s.messSpots.length + 1));
+              }
+              this.addImpulse(0, -65, 1.6, -1.4);
+              this.spawnBurst(f.x, f.y, 'crumb', 9);
+              this.spawnBurst(s.x, s.y - 24, 'heart', 4);
+              this.audio.playChomp();
+              this.save();
+            }
+          }
+
+          // Update interactive edge-swipe toys
+          for (let i = s.toys.length - 1; i >= 0; i--) {
+            const t = s.toys[i];
+            t.life += dt;
+            if (t.kind === 'bubble') {
+              t.vy += Math.sin(s.simTime * 3 + i) * 35 * dt;
+              t.vx *= 1 - dt * 0.55;
+              t.vy *= 1 - dt * 0.55;
+            } else {
+              t.vy += 190 * dt;
+              t.vx *= 1 - dt * 0.25;
+              t.vy *= 1 - dt * 0.12;
+            }
+            t.x += t.vx * dt;
+            t.y += t.vy * dt;
+            t.rot += (t.vx * 0.015 + 1.2) * dt;
+
+            // Circular rim bounce
+            const tdx = t.x - CENTER;
+            const tdy = t.y - CENTER;
+            const td = hypot(tdx, tdy);
+            const maxTd = DISPLAY_RADIUS - t.radius - 8;
+            if (td > maxTd) {
+              const nx = tdx / td;
+              const ny = tdy / td;
+              t.x = CENTER + nx * maxTd;
+              t.y = CENTER + ny * maxTd;
+              const vn = t.vx * nx + t.vy * ny;
+              if (vn > 0) {
+                t.vx -= 1.82 * vn * nx;
+                t.vy -= 1.82 * vn * ny;
+                this.audio.playToyBounce(vn / 320);
+              }
+            }
+
+            // Puffball playfully bats the toy!
+            const pdx = t.x - s.x;
+            const pdy = t.y - s.y;
+            const pd = hypot(pdx, pdy);
+            const hitR = bodyR * 0.92 + t.radius;
+            if (pd < hitR && pd > 0.01) {
+              const nx = pdx / pd;
+              const ny = pdy / pd;
+              t.x = s.x + nx * (hitR + 2);
+              t.y = s.y + ny * (hitR + 2);
+              t.vx = nx * 240 + (Math.random() - 0.5) * 60;
+              t.vy = ny * 240 - 95;
+              s.happiness = clamp(s.happiness + 3.5, 0, 100);
+              s.affection = clamp(s.affection + 1.5, 0, 100);
+              this.addImpulse(-nx * 55, -ny * 55 - 30, 1.1, -1.0);
+              this.spawnBurst(t.x, t.y, 'sparkle', 5);
+              this.audio.playToyBounce(0.85);
+            }
+
+            if (t.life >= t.maxLife) {
+              this.spawnBurst(t.x, t.y, 'sparkle', 6);
+              s.toys.splice(i, 1);
+            }
+          }
+
+          // Update particles
+          for (let i = s.particles.length - 1; i >= 0; i--) {
+            const p = s.particles[i];
+            p.life += dt;
+            if (p.life >= p.maxLife) {
+              s.particles.splice(i, 1);
+              continue;
+            }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            if (p.type === 'crumb') {
+              p.vy += 180 * dt;
+            } else if (p.type === 'zzz') {
+              p.x += Math.sin(p.life * 4) * 12 * dt;
+            } else {
+              p.vx *= 1 - dt * 1.4;
+              p.vy *= 1 - dt * 0.8;
+            }
+          }
+
+          // Resolve high-level expression & mood
+          this.resolveExpression();
+        }
+
+        resolveExpression() {
+          const s = this.state;
+          if (s.isSleeping || s.sleepDepth > 0.65) {
+            s.expression = 'sleeping';
+            s.mood = 'Sleeping';
+          } else if (s.dizzyTimer > 0) {
+            s.expression = 'dizzy';
+            s.mood = 'Dizzy!';
+          } else if (s.tickleHeat > 0.28) {
+            s.expression = 'tickled';
+            s.mood = 'Giggling!';
+          } else if (s.eatTimer > 0) {
+            s.expression = 'eating';
+            s.mood = 'Yummy!';
+          } else if (s.praiseTimer > 0) {
+            s.expression = 'affection';
+            s.mood = 'Adored';
+          } else if (s.petHeat > 0.25) {
+            s.expression = 'happy';
+            s.mood = 'Purring';
+          } else if (s.startleTimer > 0) {
+            s.expression = 'startled';
+            s.mood = 'Surprised!';
+          } else if (s.groomTimer > 0) {
+            s.expression = 'happy';
+            s.mood = 'Sparkling';
+          } else if (s.foods.length > 0 || s.hunger < 30) {
+            s.expression = 'hungry';
+            s.mood = s.foods.length > 0 ? 'Ooh, Treat!' : 'Hungry';
+          } else if (s.energy < 28 || s.yawnTimer > 0) {
+            s.expression = 'sleepy';
+            s.mood = 'Sleepy';
+          } else if (s.happiness > 78 && s.affection > 72) {
+            s.expression = 'curious';
+            s.mood = 'Radiant';
+          } else {
+            s.expression = 'curious';
+            s.mood = 'Curious';
+          }
+        }
+      }
+
+      /* =====================================================================
+       * 4. PROCEDURAL 2D CANVAS RENDERER (466×466 Circular AMOLED)
+       * ===================================================================== */
+      class AMOLEDRenderer {
+        constructor(canvas, sim) {
+          this.canvas = canvas;
+          this.ctx = canvas.getContext('2d', { alpha: false });
+          this.sim = sim;
+          this.dpr = 1;
+          this.furRefR = 116; // Normalized baking radius (scaled dynamically per growth stage)
+          this.furSpriteSpan = 344; // Covers [-172, +172] around creature center
+          this.furCaches = {
+            awakeRear: this.bakeRearHaloCanvas(false),
+            sleepRear: this.bakeRearHaloCanvas(true),
+            awakeLocks: this.bakeFurLockClusters(false),
+            sleepLocks: this.bakeFurLockClusters(true),
+            awakeOpenBody: this.bakeBodyFurCanvas(false, true),
+            awakeClosedBody: this.bakeBodyFurCanvas(false, false),
+            sleepBody: this.bakeBodyFurCanvas(true, false),
+            awakeFace: this.bakeFaceOverlayCanvas(false),
+            sleepFace: this.bakeFaceOverlayCanvas(true),
+          };
+          this.resize();
+        }
+
+        makeRand(seedInit) {
+          let seed = seedInit >>> 0;
+          return () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+        }
+
+        // True 3D spherical normal lighting + sculptural facial AO + Fresnel backlit fur rim
+        sampleHairColor(nx, ny, tipMix, isSleep, randVal, aoBoost = 0) {
+          const lav = this.sim.furLayers.lavenderStrength(nx, ny);
+          const r2 = Math.min(0.985, nx * nx + ny * ny);
+          const nz = Math.sqrt(Math.max(0.015, 1 - r2));
+
+          // Studio key light from upper-front-left (-0.18, -0.48, 0.86)
+          const ndotl = clamp((nx * -0.18 + ny * -0.48 + nz * 0.86 + 0.28) / 1.28, 0, 1);
+
+          // Fresnel backlit fur scattering: tips glow near silhouette edge while roots drop into deep shadow
+          const fresnel = Math.pow(1 - nz, 2.1);
+          const rimScatter = fresnel * Math.pow(tipMix, 1.15) * 0.62;
+
+          // 3D Facial topography: deep eye-socket AO + raised muzzle/cheek highlights
+          const dL = hypot(nx + 0.325, ny + 0.01);
+          const dR = hypot(nx - 0.325, ny + 0.01);
+          const socketAO = Math.max(clamp(1 - dL / 0.34, 0, 1), clamp(1 - dR / 0.34, 0, 1)) * 0.30;
+          const cheekL = clamp(1 - hypot(nx + 0.42, ny - 0.24) / 0.34, 0, 1);
+          const cheekR = clamp(1 - hypot(nx - 0.42, ny - 0.24) / 0.34, 0, 1);
+          const noseRidge = clamp(1 - hypot(nx * 1.8, (ny - 0.06) * 1.4) / 0.36, 0, 1);
+          const sculptLift = (cheekL + cheekR) * 0.12 + noseRidge * 0.14 + aoBoost;
+
+          // Combine root-to-tip depth shadow (roots are dark inside the fur coat!)
+          const rootShadow = lerp(-0.22, 0.22, tipMix);
+          const lit = clamp(ndotl * 0.78 + rootShadow + rimScatter + sculptLift - socketAO + (randVal - 0.5) * 0.10, 0, 1);
+
+          // 3-stop rich pink-magenta ramp: deep plum shadow -> rose -> luminous pastel pink
+          let pr, pg, pb;
+          if (lit < 0.44) {
+            const t = lit / 0.44;
+            pr = lerp(74, 224, t);
+            pg = lerp(12, 64, t);
+            pb = lerp(76, 166, t);
+          } else {
+            const t = (lit - 0.44) / 0.56;
+            pr = lerp(224, 255, t);
+            pg = lerp(64, 184, t);
+            pb = lerp(166, 232, t);
+          }
+
+          // 3-stop iridescent lavender/periwinkle ramp: deep indigo shadow -> violet -> lilac highlight
+          let lr, lg, lb;
+          if (lit < 0.46) {
+            const t = lit / 0.46;
+            lr = lerp(64, 148, t);
+            lg = lerp(34, 108, t);
+            lb = lerp(148, 250, t);
+          } else {
+            const t = (lit - 0.46) / 0.54;
+            lr = lerp(148, 218, t);
+            lg = lerp(108, 186, t);
+            lb = lerp(250, 255, t);
+          }
+
+          const mixLav = clamp(lav * 1.12, 0, 1);
+          let r = lerp(pr, lr, mixLav);
+          let g = lerp(pg, lg, mixLav);
+          let b = lerp(pb, lb, mixLav);
+
+          if (isSleep) {
+            r = r * 0.70 + 14;
+            g = g * 0.64 + 10;
+            b = b * 0.84 + 22;
+          }
+          return [Math.round(r), Math.round(g), Math.round(b)];
+        }
+
+        drawTaperedStrand(ctx, bx, by, ex, ey, cx, cy, baseRgb, tipRgb, baseWidth, alpha) {
+          const mx = 0.25 * bx + 0.5 * cx + 0.25 * ex;
+          const my = 0.25 * by + 0.5 * cy + 0.25 * ey;
+          ctx.strokeStyle = `rgba(${baseRgb[0]},${baseRgb[1]},${baseRgb[2]},${alpha})`;
+          ctx.lineWidth = baseWidth;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.quadraticCurveTo((bx + cx) * 0.5, (by + cy) * 0.5, mx, my);
+          ctx.stroke();
+
+          ctx.strokeStyle = `rgba(${tipRgb[0]},${tipRgb[1]},${tipRgb[2]},${alpha * 0.84})`;
+          ctx.lineWidth = Math.max(0.42, baseWidth * 0.48);
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.quadraticCurveTo((cx + ex) * 0.5, (cy + ey) * 0.5, ex, ey);
+          ctx.stroke();
+        }
+
+        // Depth Layer -1: Rear backlit fur rim & delicate silky flyaway halo (smooth plush sphere contour)
+        bakeRearHaloCanvas(isSleep) {
+          const scale = 2;
+          const span = this.furSpriteSpan;
+          const R = this.furRefR;
+          const off = document.createElement('canvas');
+          off.width = span * scale;
+          off.height = span * scale;
+          const ctx = off.getContext('2d');
+          ctx.scale(scale, scale);
+          ctx.translate(span * 0.5, span * 0.5);
+          ctx.lineCap = 'round';
+
+          const rand = this.makeRand(this.sim.furLayers.bakeSeed + 313 + (isSleep ? 97 : 0));
+          const count = 1800;
+          for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.04;
+            // Subtle organic plush contour (never ragged/spiky)
+            const cloudMod = 1 + 0.028 * Math.sin(angle * 7 + 0.4) + 0.018 * Math.cos(angle * 13 - 0.8);
+            const clump = Math.sin(angle * 17 + 0.7) * 0.14 + Math.cos(angle * 29) * 0.08;
+            const baseR = (0.76 + rand() * 0.22) * cloudMod * R;
+            const isFlyaway = i % 11 === 0;
+            const len = ((isFlyaway ? 0.24 : 0.14) + rand() * 0.08) * cloudMod * R;
+            const dir = angle + clump + (rand() - 0.5) * 0.28;
+            const curve = (rand() - 0.5) * 0.55 + (Math.sin(angle) > 0.08 ? 0.16 * Math.sign(Math.cos(angle) || 1) : 0);
+
+            const bx = Math.cos(angle) * baseR;
+            const by = Math.sin(angle) * baseR;
+            const ex = bx + Math.cos(dir + curve * 0.38) * len;
+            const ey = by + Math.sin(dir + curve * 0.38) * len;
+            const cx = bx + Math.cos(dir - curve * 0.22) * len * 0.52;
+            const cy = by + Math.sin(dir - curve * 0.22) * len * 0.52;
+
+            const nx = (bx + ex) * 0.5 / R;
+            const ny = (by + ey) * 0.5 / R;
+            const baseRgb = this.sampleHairColor(nx, ny, 0.18, isSleep, rand());
+            const tipRgb = this.sampleHairColor(nx, ny, isFlyaway ? 0.96 : 0.84, isSleep, rand());
+            const width = isFlyaway ? 0.48 : 0.82 + rand() * 0.62;
+            const alpha = isFlyaway ? 0.30 + rand() * 0.22 : 0.48 + rand() * 0.34;
+            this.drawTaperedStrand(ctx, bx, by, ex, ey, cx, cy, baseRgb, tipRgb, width, alpha);
+          }
+          return off;
+        }
+
+        // Depth Layer 0: Core 3D spherical fur volume with surface-hugging flow & deep 3D shading
+        bakeBodyFurCanvas(isSleep, cutEyeSockets) {
+          const scale = 2;
+          const span = this.furSpriteSpan;
+          const R = this.furRefR;
+          const off = document.createElement('canvas');
+          off.width = span * scale;
+          off.height = span * scale;
+          const ctx = off.getContext('2d');
+          ctx.scale(scale, scale);
+          ctx.translate(span * 0.5, span * 0.5);
+          ctx.lineCap = 'round';
+
+          const rand = this.makeRand(this.sim.furLayers.bakeSeed + (isSleep ? 97 : 0));
+
+          // 1) Compact, deeply feathered inner undercoat (fades to 0 at 0.88R so outer silhouette is 100% pure fur)
+          const core = ctx.createRadialGradient(-R * 0.16, -R * 0.28, R * 0.06, 0, R * 0.06, R * 0.90);
+          if (isSleep) {
+            core.addColorStop(0, 'rgba(196, 98, 178, 0.96)');
+            core.addColorStop(0.52, 'rgba(116, 40, 128, 0.88)');
+            core.addColorStop(0.78, 'rgba(54, 14, 72, 0.44)');
+            core.addColorStop(1, 'rgba(26, 6, 38, 0)');
+          } else {
+            core.addColorStop(0, 'rgba(255, 148, 218, 0.96)');
+            core.addColorStop(0.48, 'rgba(212, 64, 166, 0.90)');
+            core.addColorStop(0.76, 'rgba(110, 20, 102, 0.45)');
+            core.addColorStop(1, 'rgba(56, 8, 56, 0)');
+          }
+          ctx.fillStyle = core;
+          ctx.beginPath();
+          ctx.arc(0, 0, R * 0.90, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 2) Dense plush perimeter locks wrapping smoothly around the 3D sphere (2,200 strands)
+          const rimCount = 2200;
+          for (let i = 0; i < rimCount; i++) {
+            const angle = (i / rimCount) * Math.PI * 2 + (rand() - 0.5) * 0.035;
+            const cloudMod = 1 + 0.026 * Math.sin(angle * 7 + 0.4) + 0.016 * Math.cos(angle * 13 - 0.8);
+            const clump = Math.sin(angle * 17 + 0.7) * 0.16 + Math.cos(angle * 29) * 0.09;
+            const baseR = (0.62 + rand() * 0.30) * cloudMod * R;
+            const len = (0.14 + rand() * 0.10) * cloudMod * R;
+            const dir = angle + clump + (rand() - 0.5) * 0.26;
+            const curve = (rand() - 0.5) * 0.48 + (Math.sin(angle) > 0.06 ? 0.16 * Math.sign(Math.cos(angle) || 1) : 0);
+
+            const bx = Math.cos(angle) * baseR;
+            const by = Math.sin(angle) * baseR;
+            const ex = bx + Math.cos(dir + curve * 0.36) * len;
+            const ey = by + Math.sin(dir + curve * 0.36) * len;
+            const cx = bx + Math.cos(dir - curve * 0.22) * len * 0.52;
+            const cy = by + Math.sin(dir - curve * 0.22) * len * 0.52;
+
+            const nx = (bx + ex) * 0.5 / R;
+            const ny = (by + ey) * 0.5 / R;
+            const baseRgb = this.sampleHairColor(nx, ny, 0.06, isSleep, rand());
+            const tipRgb = this.sampleHairColor(nx, ny, 0.74, isSleep, rand());
+            this.drawTaperedStrand(ctx, bx, by, ex, ey, cx, cy, baseRgb, tipRgb, 0.90 + rand() * 0.76, 0.54 + rand() * 0.36);
+          }
+
+          // 3) Surface-hugging 3D spherical volume locks (4,200 strands)
+          const bodyCount = 4200;
+          for (let i = 0; i < bodyCount; i++) {
+            const frac = (i + 0.5) / bodyCount;
+            const rNorm = Math.sqrt(frac) * 0.94;
+            const theta = i * 2.39996323;
+            const nx = Math.cos(theta) * rNorm;
+            const ny = Math.sin(theta) * rNorm;
+
+            if (cutEyeSockets) {
+              const dL = hypot(nx + 0.355, ny + 0.01);
+              const dR = hypot(nx - 0.355, ny + 0.01);
+              if (dL < 0.23 || dR < 0.23) continue;
+            }
+
+            // Natural 3D combed fur flow: radiates from brow/muzzle and sweeps softly downward along cheeks & chin
+            let flow = Math.atan2(ny + 0.06, nx);
+            const clump = Math.sin(theta * 11 + rNorm * 5) * 0.16;
+            if (ny > 0.06) {
+              flow = lerp(flow, Math.PI * 0.5 + nx * 0.52, 0.42);
+            }
+            const dir = flow + clump + (rand() - 0.5) * 0.26;
+            const foreshorten = 0.46 + 0.64 * Math.pow(rNorm, 0.82);
+            const len = (0.10 + rand() * 0.085) * foreshorten * R;
+            const curve = (rand() - 0.5) * 0.40;
+
+            const bx = nx * R;
+            const by = ny * R;
+            const ex = bx + Math.cos(dir + curve * 0.32) * len;
+            const ey = by + Math.sin(dir + curve * 0.32) * len;
+            const cx = bx + Math.cos(dir - curve * 0.20) * len * 0.52;
+            const cy = by + Math.sin(dir - curve * 0.20) * len * 0.52;
+
+            const baseRgb = this.sampleHairColor(nx, ny, 0.04, isSleep, rand());
+            const tipRgb = this.sampleHairColor(nx, ny, 0.64, isSleep, rand());
+            this.drawTaperedStrand(ctx, bx, by, ex, ey, cx, cy, baseRgb, tipRgb, 0.85 + rand() * 0.80, 0.52 + rand() * 0.36);
+          }
+
+          return off;
+        }
+
+        // Depth Layer +1: Soft rounded 3D plush nose-bridge mound & puffy cheeks (no sharp beak V-shape)
+        bakeFaceOverlayCanvas(isSleep) {
+          const scale = 2;
+          const span = this.furSpriteSpan;
+          const R = this.furRefR;
+          const off = document.createElement('canvas');
+          off.width = span * scale;
+          off.height = span * scale;
+          const ctx = off.getContext('2d');
+          ctx.scale(scale, scale);
+          ctx.translate(span * 0.5, span * 0.5);
+          ctx.lineCap = 'round';
+
+          const rand = this.makeRand(this.sim.furLayers.bakeSeed + 5501 + (isSleep ? 97 : 0));
+
+          const count = 1500;
+          for (let i = 0; i < count; i++) {
+            const isMuzzle = i < 420;
+            const isCheek = i >= 420 && i < 840;
+            let nx, ny;
+            if (isMuzzle) {
+              // Soft circular plush nose-bridge pad between eyes
+              const a = rand() * Math.PI * 2;
+              const mr = Math.sqrt(rand()) * 0.17;
+              nx = Math.cos(a) * mr;
+              ny = 0.08 + Math.sin(a) * mr * 1.15;
+            } else if (isCheek) {
+              const side = i % 2 === 0 ? -1 : 1;
+              nx = side * (0.28 + rand() * 0.34);
+              ny = 0.18 + rand() * 0.28;
+            } else {
+              nx = (rand() - 0.5) * 1.48;
+              ny = -0.52 + rand() * 1.12;
+            }
+            if (hypot(nx, ny) > 0.78) continue;
+
+            const dL = hypot(nx + 0.355, ny + 0.01);
+            const dR = hypot(nx - 0.355, ny + 0.01);
+            if (dL < 0.252 || dR < 0.252) continue;
+            if (!isMuzzle && !isCheek && dL > 0.46 && dR > 0.46 && Math.abs(nx) > 0.16) continue;
+
+            // Gentle fan radiating outward & softly down across the cheeks
+            let flow = Math.atan2(ny - 0.02, nx);
+            if (isMuzzle) {
+              flow = lerp(Math.PI * 0.5 + nx * 3.4, flow, 0.35);
+            } else if (isCheek) {
+              flow = lerp(flow, Math.PI * 0.5 + Math.sign(nx) * 0.65, 0.45);
+            }
+            const dir = flow + (rand() - 0.5) * 0.36;
+            const len = ((isMuzzle ? 0.07 : 0.09) + rand() * 0.065) * R;
+            const curve = (rand() - 0.5) * 0.34;
+
+            const bx = nx * R;
+            const by = ny * R;
+            const ex = bx + Math.cos(dir + curve * 0.26) * len;
+            const ey = by + Math.sin(dir + curve * 0.26) * len;
+            const cx = bx + Math.cos(dir - curve * 0.16) * len * 0.5;
+            const cy = by + Math.sin(dir - curve * 0.16) * len * 0.5;
+
+            const edxL = hypot(ex / R + 0.355, ey / R + 0.01);
+            const edxR = hypot(ex / R - 0.355, ey / R + 0.01);
+            if (edxL < 0.240 || edxR < 0.240) continue;
+
+            const lift = isMuzzle ? 0.06 : isCheek ? 0.05 : 0;
+            const baseRgb = this.sampleHairColor(nx, ny, isMuzzle ? 0.22 : 0.12, isSleep, rand(), lift);
+            const tipRgb = this.sampleHairColor(nx, ny, isMuzzle ? 0.78 : 0.72, isSleep, rand(), lift);
+            this.drawTaperedStrand(ctx, bx, by, ex, ey, cx, cy, baseRgb, tipRgb, 0.74 + rand() * 0.52, 0.50 + rand() * 0.32);
+          }
+
+          return off;
+        }
+
+        // Depth Layer -0.5: 24 compact plush clumped fur-lock sprites tucked smoothly into the 3D contour
+        bakeFurLockClusters(isSleep) {
+          const count = 24;
+          const size = 54;
+          const scale = 2;
+          const rand = this.makeRand(this.sim.furLayers.bakeSeed + 7919 + (isSleep ? 97 : 0));
+          const locks = [];
+
+          for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2;
+            const nxCenter = Math.cos(angle) * 0.92;
+            const nyCenter = Math.sin(angle) * 0.92;
+            const off = document.createElement('canvas');
+            off.width = size * scale;
+            off.height = size * scale;
+            const ctx = off.getContext('2d');
+            ctx.scale(scale, scale);
+            ctx.translate(size * 0.26, size * 0.5);
+            ctx.lineCap = 'round';
+
+            for (let s = 0; s < 70; s++) {
+              const rootY = (rand() - 0.5) * 18;
+              const rootX = rand() * 6;
+              const len = 14 + rand() * 14;
+              const pinch = -rootY * 0.022 + (rand() - 0.5) * 0.24;
+              const curve = (rand() - 0.5) * 0.28;
+
+              const ex = rootX + Math.cos(pinch + curve * 0.3) * len;
+              const ey = rootY + Math.sin(pinch + curve * 0.3) * len;
+              const cx = rootX + Math.cos(pinch - curve * 0.2) * len * 0.52;
+              const cy = rootY + Math.sin(pinch - curve * 0.2) * len * 0.52;
+
+              const baseRgb = this.sampleHairColor(nxCenter, nyCenter, 0.14, isSleep, rand());
+              const tipRgb = this.sampleHairColor(nxCenter, nyCenter, 0.84, isSleep, rand());
+              const width = 0.72 + rand() * 0.62;
+              const alpha = 0.48 + rand() * 0.36;
+              this.drawTaperedStrand(ctx, rootX, rootY, ex, ey, cx, cy, baseRgb, tipRgb, width, alpha);
+            }
+
+            locks.push({
+              canvas: off,
+              angle,
+              phase: rand() * Math.PI * 2,
+              stiffness: 0.8 + rand() * 0.45,
+              size,
+            });
+          }
+          return locks;
+        }
+
+        drawDynamicFurLocks(ctx, s, stage, bodyR) {
+          const locks = s.isSleeping ? this.furCaches.sleepLocks : this.furCaches.awakeLocks;
+          const touchLocalX = s.touchActive ? (s.touchX - s.x) / s.scaleX : 9999;
+          const touchLocalY = s.touchActive ? (s.touchY - s.y) / s.scaleY : 9999;
+          const swaySpeed = s.isSleeping ? 1.4 : s.tickleHeat > 0.2 ? 9.5 : 2.8;
+          const swayAmp = s.tickleHeat > 0.2 ? 0.14 : 0.042;
+          const spriteRatio = bodyR / this.furRefR;
+
+          for (const lock of locks) {
+            const ang = lock.angle;
+            const cosA = Math.cos(ang);
+            const sinA = Math.sin(ang);
+
+            // Traveling wave ripple from pokes/bounces
+            const wave = s.furRippleAmp > 0.01
+              ? Math.cos((ang - s.furRippleAngle) * 2 - s.furRipplePhase) * s.furRippleAmp * 0.16
+              : 0;
+
+            // Radial bounce flare + breathing + wave
+            let radialMul = 1 + s.furFlare * 0.85 + wave + s.furPuffBoost * 0.16;
+
+            // Tangential inertial bend: locks droop/lag opposite to body acceleration!
+            const tangentX = -sinA;
+            const tangentY = cosA;
+            const lagDotTangent = (s.furLagX * tangentX + s.furLagY * tangentY) * 0.022 * lock.stiffness;
+            const lagDotRadial = (s.furLagX * cosA + s.furLagY * sinA) * 0.008;
+            radialMul += lagDotRadial;
+
+            // Idle/tickle flutter
+            let bendAngle = ang + lagDotTangent + Math.sin(s.simTime * swaySpeed + lock.phase) * swayAmp;
+
+            // Finger combing / parting / compression near touch point
+            const baseDist = bodyR * (0.79 + s.furFlare * 0.15);
+            const bx = cosA * baseDist;
+            const by = sinA * baseDist;
+            if (s.touchActive) {
+              const td = hypot(bx - touchLocalX, by - touchLocalY);
+              if (td < 68) {
+                const inf = 1 - td / 68;
+                if (s.tickleHeat > 0.25) {
+                  radialMul += inf * 0.24;
+                  bendAngle += Math.sin(s.simTime * 24 + lock.phase) * 0.18 * inf;
+                } else {
+                  radialMul -= inf * 0.26;
+                  const away = Math.atan2(by - touchLocalY, bx - touchLocalX);
+                  bendAngle = lerp(bendAngle, away, inf * 0.35);
+                }
+              }
+            }
+
+            const drawW = lock.size * spriteRatio * radialMul;
+            const drawH = lock.size * spriteRatio * (1 + Math.abs(wave) * 0.25);
+
+            ctx.save();
+            ctx.translate(bx + s.furLagX * 0.28, by + s.furLagY * 0.28);
+            ctx.rotate(bendAngle);
+            ctx.drawImage(lock.canvas, -drawW * 0.28, -drawH * 0.5, drawW, drawH);
+            ctx.restore();
+          }
+        }
+
+        resize() {
+          this.dpr = Math.min(window.devicePixelRatio || 1, 3);
+          this.canvas.width = Math.round(DISPLAY_SIZE * this.dpr);
+          this.canvas.height = Math.round(DISPLAY_SIZE * this.dpr);
+        }
+
+        render() {
+          const ctx = this.ctx;
+          const s = this.sim.state;
+          const stage = this.sim.getStageSpec();
+          const bodyR = stage.baseRadius;
+
+          ctx.save();
+          ctx.scale(this.dpr, this.dpr);
+
+          // Pure #000000 AMOLED background
+          ctx.fillStyle = PALETTE.bg;
+          ctx.fillRect(0, 0, DISPLAY_SIZE, DISPLAY_SIZE);
+
+          // Circular AMOLED clip mask
+          ctx.beginPath();
+          ctx.arc(CENTER, CENTER, DISPLAY_RADIUS, 0, Math.PI * 2);
+          ctx.clip();
+
+          // Subtle night stars in sleep mode
+          if (s.sleepDepth > 0.05) {
+            ctx.save();
+            for (const star of s.nightStars) {
+              const twinkle = 0.35 + 0.65 * Math.sin(s.simTime * 2.1 + star.phase);
+              ctx.globalAlpha = s.sleepDepth * twinkle * 0.75;
+              ctx.fillStyle = '#d9c6ff';
+              ctx.beginPath();
+              ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+
+          // Micro screen tremor during purring/tickling
+          const tremX = s.screenTremor > 0.02 ? (Math.random() - 0.5) * s.screenTremor * 2.4 : 0;
+          const tremY = s.screenTremor > 0.02 ? (Math.random() - 0.5) * s.screenTremor * 2.4 : 0;
+
+          // Ambient outer halo + 3D studio ground-contact glow
+          const haloRadius = bodyR * (1.92 + Math.sin(s.breathPhase) * 0.05 + s.furFlare * 0.25);
+          const haloGrad = ctx.createRadialGradient(s.x - bodyR * 0.1, s.y - bodyR * 0.12, bodyR * 0.4, s.x, s.y, haloRadius);
+          haloGrad.addColorStop(0, s.isSleeping ? PALETTE.haloSleep : 'rgba(232, 102, 206, 0.25)');
+          haloGrad.addColorStop(0.55, s.isSleeping ? 'rgba(95, 70, 190, 0.05)' : 'rgba(200, 80, 192, 0.07)');
+          haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = haloGrad;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, haloRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Draw creature with soft-body transform & 2.5D multi-layer spring parallax
+          ctx.save();
+          ctx.translate(s.x + tremX, s.y + tremY);
+          ctx.rotate(s.tilt);
+          ctx.scale(s.scaleX, s.scaleY);
+
+          const spriteRatio = (bodyR / this.furRefR) * (1 + s.furPuffBoost * 0.05);
+          const drawSize = this.furSpriteSpan * spriteRatio;
+          const rearSize = drawSize * (1 + s.furFlare * 0.35);
+          const eyesClosed = s.expression === 'sleeping' || s.expression === 'happy' || s.expression === 'tickled';
+
+          const rearSprite = s.isSleeping ? this.furCaches.sleepRear : this.furCaches.awakeRear;
+          const bodySprite = s.isSleeping
+            ? this.furCaches.sleepBody
+            : eyesClosed
+              ? this.furCaches.awakeClosedBody
+              : this.furCaches.awakeOpenBody;
+          const faceSprite = s.isSleeping ? this.furCaches.sleepFace : this.furCaches.awakeFace;
+
+          // 2.5D Head-turn parallax + secondary fur spring lag
+          const pxRear = -s.gazeX * 5.0 + s.furLagX * 0.72;
+          const pyRear = -s.gazeY * 4.0 + s.furLagY * 0.72;
+          const pxMuzzle = s.gazeX * 7.5 + s.furLagX * 0.36;
+          const pyMuzzle = s.gazeY * 5.5 + s.furLagY * 0.42;
+
+          // Layer 1 (depth -1): Backlit rear silhouette halo with spring lag & bounce flare
+          ctx.drawImage(rearSprite, -rearSize * 0.5 + pxRear, -rearSize * 0.5 + pyRear, rearSize, rearSize);
+
+          // Layer 1.5 (depth -0.5): 24 dynamic clumped fur locks that bend, ripple & bounce!
+          this.drawDynamicFurLocks(ctx, s, stage, bodyR);
+
+          // Layer 2 (depth 0): Core 3D spherical fur volume
+          ctx.drawImage(bodySprite, -drawSize * 0.5 + s.furLagX * 0.14, -drawSize * 0.5 + s.furLagY * 0.14, drawSize, drawSize);
+
+          // Layer 3: Real-time swaying & touch-reactive wisps
+          this.drawLiveReactiveFur(ctx, s, stage, bodyR);
+
+          // Layer 4: Mess spots & soft 3D cheek blush
+          this.drawMessSpots(ctx, s, bodyR);
+          this.drawBlush(ctx, s, bodyR);
+
+          // Layer 5 (depth +0.5): Soulful 3D glass eyes nestled inside fur sockets
+          if (eyesClosed) {
+            this.drawEyes(ctx, s, stage, bodyR);
+          } else {
+            this.drawEyes(ctx, s, stage, bodyR);
+            // Layer 6 (depth +1): Protruding 3D muzzle ridge & cheeks jiggling with secondary spring
+            ctx.drawImage(faceSprite, -drawSize * 0.5 + pxMuzzle, -drawSize * 0.5 + pyMuzzle, drawSize, drawSize);
+          }
+
+          // Layer 7: Studio Post-Processing — Soft Subsurface Key-Light Bloom & Backlit Fur Glow (no circular dark ring)
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          const keyBloom = ctx.createRadialGradient(-bodyR * 0.22, -bodyR * 0.34, bodyR * 0.04, -bodyR * 0.08, -bodyR * 0.14, bodyR * 1.15);
+          keyBloom.addColorStop(0, s.isSleeping ? 'rgba(210, 175, 255, 0.10)' : 'rgba(255, 196, 238, 0.18)');
+          keyBloom.addColorStop(0.45, s.isSleeping ? 'rgba(145, 110, 230, 0.05)' : 'rgba(244, 110, 198, 0.09)');
+          keyBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = keyBloom;
+          ctx.beginPath();
+          ctx.arc(0, 0, bodyR * 1.25, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cool iridescent lavender bounce-fill on lower flanks
+          const coolFill = ctx.createRadialGradient(bodyR * 0.36, bodyR * 0.42, bodyR * 0.05, bodyR * 0.25, bodyR * 0.3, bodyR * 0.95);
+          coolFill.addColorStop(0, s.isSleeping ? 'rgba(130, 108, 255, 0.10)' : 'rgba(168, 128, 255, 0.13)');
+          coolFill.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = coolFill;
+          ctx.beginPath();
+          ctx.arc(0, 0, bodyR * 1.25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Context-sensitive mouth (only during giggle/chew/yawn/chirp)
+          this.drawContextMouth(ctx, s, bodyR);
+
+          // Grooming soft diffused shimmer aura
+          if (s.groomTimer > 0) {
+            const p = 1 - s.groomTimer / 1.65;
+            const rSweep = bodyR * (0.65 + p * 0.72);
+            const gSweep = ctx.createRadialGradient(0, 0, Math.max(2, rSweep - 24), 0, 0, rSweep + 14);
+            gSweep.addColorStop(0, 'rgba(255, 224, 248, 0)');
+            gSweep.addColorStop(0.55, `rgba(255, 228, 250, ${(1 - p) * 0.32})`);
+            gSweep.addColorStop(1, 'rgba(255, 224, 248, 0)');
+            ctx.fillStyle = gSweep;
+            ctx.beginPath();
+            ctx.arc(0, 0, rSweep + 14, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+
+          // Draw falling treats & edge-swipe toys
+          this.drawFoods(ctx, s);
+          this.drawToys(ctx, s);
+
+          // Draw floating hearts, sparkles, crumbs, Zzz
+          this.drawParticles(ctx, s);
+
+          // Minimal translucent radial HUD ring inside the circular rim
+          if (s.showStatsHud) {
+            this.drawRadialHud(ctx, s, stage);
+          }
+
+          ctx.restore();
+        }
+
+        getFurPalette(isSleeping) {
+          if (isSleeping) {
+            return {
+              tipLight: 'rgba(235, 200, 245, 0.24)',
+              pinkLight: 'rgba(224, 140, 206, 0.34)',
+              pinkMid: 'rgba(196, 94, 178, 0.36)',
+              roseDeep: 'rgba(145, 58, 138, 0.38)',
+              lavBright: 'rgba(168, 138, 232, 0.34)',
+              lavDeep: 'rgba(130, 96, 210, 0.36)',
+            };
+          }
+          return {
+            tipLight: 'rgba(255, 218, 244, 0.38)',
+            pinkLight: 'rgba(255, 162, 222, 0.44)',
+            pinkMid: 'rgba(244, 98, 184, 0.46)',
+            roseDeep: 'rgba(194, 62, 152, 0.46)',
+            lavBright: 'rgba(192, 154, 255, 0.44)',
+            lavDeep: 'rgba(148, 108, 245, 0.44)',
+          };
+        }
+
+        drawLiveReactiveFur(ctx, s, stage, bodyR) {
+          const touchLocalX = s.touchActive ? (s.touchX - s.x) / s.scaleX : 9999;
+          const touchLocalY = s.touchActive ? (s.touchY - s.y) / s.scaleY : 9999;
+          const colors = this.getFurPalette(s.isSleeping);
+          const { liveStrands } = this.sim.furLayers;
+          const swaySpeed = s.isSleeping ? 1.2 : s.tickleHeat > 0.2 ? 8.0 : 2.4;
+          const swayAmp = s.tickleHeat > 0.2 ? 0.14 : 0.036;
+          const puffMul = stage.furLen * (1 + s.furPuffBoost * 0.22);
+
+          ctx.lineCap = 'round';
+          const buckets = { tipLight: [], pinkLight: [], pinkMid: [], roseDeep: [], lavBright: [], lavDeep: [] };
+          for (const st of liveStrands) {
+            buckets[st.bucket].push(st);
+          }
+
+          for (const [key, list] of Object.entries(buckets)) {
+            if (!list.length) continue;
+            ctx.strokeStyle = colors[key];
+            ctx.lineWidth = key === 'tipLight' ? 0.6 : 0.85;
+            ctx.beginPath();
+            for (const st of list) {
+              const ang = st.angle + Math.sin(s.simTime * swaySpeed + st.phase) * swayAmp;
+              const bx = Math.cos(ang) * bodyR * st.baseR;
+              const by = Math.sin(ang) * bodyR * st.baseR;
+
+              let lenMul = puffMul * 0.88;
+              if (s.touchActive) {
+                const td = hypot(bx - touchLocalX, by - touchLocalY);
+                if (td < 68) {
+                  const inf = 1 - td / 68;
+                  lenMul *= s.tickleHeat > 0.25 ? 1 + inf * 0.3 : 1 - inf * 0.38;
+                }
+              }
+
+              const tipDist = bodyR * (st.baseR + st.len * lenMul);
+              const tipAng = ang + st.curve * 0.3;
+              const midDist = (bodyR * st.baseR + tipDist) * 0.54;
+              const midAng = ang + st.curve * 0.15;
+
+              ctx.moveTo(bx, by);
+              ctx.quadraticCurveTo(
+                Math.cos(midAng) * midDist,
+                Math.sin(midAng) * midDist,
+                Math.cos(tipAng) * tipDist,
+                Math.sin(tipAng) * tipDist
+              );
+            }
+            ctx.stroke();
+          }
+        }
+
+        drawMessSpots(ctx, s, bodyR) {
+          if (!s.messSpots.length) return;
+          for (const m of s.messSpots) {
+            const mx = Math.cos(m.ang) * bodyR * m.dist;
+            const my = Math.sin(m.ang) * bodyR * m.dist;
+            const r = m.size * 0.72;
+            const g = ctx.createRadialGradient(mx - 1, my - 1, 0.5, mx, my, r * 1.4);
+            g.addColorStop(0, m.hue);
+            g.addColorStop(0.65, m.hue);
+            g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = g;
+            ctx.globalAlpha = 0.78;
+            ctx.beginPath();
+            ctx.arc(mx, my, r * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        drawBlush(ctx, s, bodyR) {
+          if (s.blush <= 0.03) return;
+          const bx = bodyR * 0.44;
+          const by = bodyR * 0.19;
+          ctx.save();
+          ctx.globalAlpha = s.blush * 0.6;
+          for (const side of [-1, 1]) {
+            const g = ctx.createRadialGradient(side * bx, by, 2, side * bx, by, bodyR * 0.22);
+            g.addColorStop(0, PALETTE.blush);
+            g.addColorStop(1, 'rgba(255, 84, 168, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(side * bx, by, bodyR * 0.22, bodyR * 0.13, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        drawEyes(ctx, s, stage, bodyR) {
+          const eyeSpacing = bodyR * 0.355;
+          const eyeY = -bodyR * 0.01 + s.gazeY * 5.2;
+          const eyeXShift = s.gazeX * 6.2;
+          const rEye = bodyR * 0.252 * stage.eyeScale;
+
+          const blinkAmt = s.blinkProgress <= 1 ? s.blinkProgress : 2 - s.blinkProgress;
+          const eyesClosed = s.expression === 'sleeping' || s.expression === 'happy' || s.expression === 'tickled';
+
+          for (const side of [-1, 1]) {
+            // Subtle 3D perspective compression on far eye when turning head
+            const perspX = 1 - Math.max(0, side * s.gazeX) * 0.08;
+            const ex = side * eyeSpacing * (1 - Math.abs(s.gazeX) * 0.04) + eyeXShift;
+            const ey = eyeY;
+
+            ctx.save();
+            ctx.translate(ex, ey);
+
+            // Deep plush fur eye-socket shadow recess (nests the 3D eyeball deeply in fur)
+            if (!eyesClosed) {
+              const sock = ctx.createRadialGradient(0, rEye * 0.06, rEye * 0.78, 0, rEye * 0.06, rEye * 1.28);
+              sock.addColorStop(0, 'rgba(28, 3, 38, 0.88)');
+              sock.addColorStop(0.62, 'rgba(54, 10, 66, 0.44)');
+              sock.addColorStop(1, 'rgba(54, 10, 66, 0)');
+              ctx.fillStyle = sock;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, rEye * 1.28 * perspX, rEye * 1.28, 0, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            if (s.expression === 'sleeping') {
+              ctx.strokeStyle = '#2d0d36';
+              ctx.lineWidth = 4.4;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(0, 2, rEye * 0.72, 0.18 * Math.PI, 0.82 * Math.PI);
+              ctx.stroke();
+              ctx.restore();
+              continue;
+            }
+
+            if (s.expression === 'happy' || s.expression === 'tickled') {
+              ctx.strokeStyle = '#26082e';
+              ctx.lineWidth = s.expression === 'tickled' ? 5.2 : 4.6;
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.arc(0, rEye * 0.34, rEye * 0.78, 1.15 * Math.PI, 1.85 * Math.PI);
+              ctx.stroke();
+              ctx.restore();
+              continue;
+            }
+
+            if (s.expression === 'dizzy') {
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(0, 0, rEye, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#7e2299';
+              ctx.lineWidth = 2.8;
+              ctx.lineCap = 'round';
+              ctx.rotate(s.simTime * 7 * side);
+              ctx.beginPath();
+              for (let a = 0; a < Math.PI * 4.2; a += 0.22) {
+                const sr = (a / (Math.PI * 4.2)) * rEye * 0.78;
+                const sx = Math.cos(a) * sr;
+                const sy = Math.sin(a) * sr;
+                if (a === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+              }
+              ctx.stroke();
+              ctx.restore();
+              continue;
+            }
+
+            // Full 3D glossy glass eyeball
+            const openScaleY = clamp(1 - blinkAmt * 0.94, 0.06, 1);
+            const startledBoost = s.expression === 'startled' ? 1.09 : s.expression === 'hungry' ? 1.05 : 1.0;
+            const erx = rEye * startledBoost * perspX;
+            const ery = rEye * startledBoost * openScaleY;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(0, 0, erx, ery, 0, 0, Math.PI * 2);
+            ctx.clip();
+
+            // 3D spherical sclera shading (shadowed outer limb + upper lid ambient occlusion)
+            const sclGrad = ctx.createRadialGradient(-erx * 0.16, -ery * 0.12, erx * 0.2, 0, 0, erx * 1.04);
+            sclGrad.addColorStop(0, '#ffffff');
+            sclGrad.addColorStop(0.68, '#f0e8f5');
+            sclGrad.addColorStop(0.90, '#c8b4d4');
+            sclGrad.addColorStop(1, '#987fa8');
+            ctx.fillStyle = sclGrad;
+            ctx.fillRect(-erx * 1.4, -ery * 1.4, erx * 2.8, ery * 2.8);
+
+            // Slight adorable inward bias at rest + smooth gaze tracking
+            const inwardBias = -side * erx * 0.09;
+            const ix = inwardBias + s.gazeX * erx * 0.26;
+            const iy = s.gazeY * ery * 0.24;
+            const irisR = erx * (s.expression === 'startled' ? 0.68 : 0.77);
+
+            // Crisp dark plum outer limbal ring
+            ctx.fillStyle = '#2d0834';
+            ctx.beginPath();
+            ctx.arc(ix, iy, irisR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vibrant luminous violet-magenta iris ring
+            const irisGrad = ctx.createRadialGradient(ix, iy + irisR * 0.24, irisR * 0.44, ix, iy, irisR * 0.94);
+            irisGrad.addColorStop(0, '#461052');
+            irisGrad.addColorStop(0.66, '#9630a8');
+            irisGrad.addColorStop(0.88, '#e186ef');
+            irisGrad.addColorStop(1, '#481252');
+            ctx.fillStyle = irisGrad;
+            ctx.beginPath();
+            ctx.arc(ix, iy, irisR * 0.93, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Deep glossy black pupil
+            const pupilMul = s.expression === 'startled' ? 0.56 : s.expression === 'hungry' ? 0.78 : 0.74;
+            const pupGrad = ctx.createRadialGradient(ix, iy - irisR * 0.1, irisR * 0.05, ix, iy, irisR * pupilMul);
+            pupGrad.addColorStop(0, '#18061f');
+            pupGrad.addColorStop(1, '#060109');
+            ctx.fillStyle = pupGrad;
+            ctx.beginPath();
+            ctx.arc(ix, iy, irisR * pupilMul, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Curved upper-socket cast shadow across top of sclera & iris (adds huge 3D depth!)
+            const lidShadow = ctx.createLinearGradient(0, -ery, 0, -ery * 0.05);
+            lidShadow.addColorStop(0, 'rgba(26, 3, 36, 0.50)');
+            lidShadow.addColorStop(0.45, 'rgba(38, 6, 48, 0.18)');
+            lidShadow.addColorStop(1, 'rgba(38, 6, 48, 0)');
+            ctx.fillStyle = lidShadow;
+            ctx.fillRect(-erx * 1.4, -ery * 1.1, erx * 2.8, ery * 1.15);
+
+            // Corneal dome lower-right translucent bounce crescent
+            ctx.strokeStyle = 'rgba(220, 180, 255, 0.28)';
+            ctx.lineWidth = Math.max(1.2, irisR * 0.09);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(ix, iy, irisR * 0.66, 0.12 * Math.PI, 0.44 * Math.PI);
+            ctx.stroke();
+
+            // Soft upper-left specular halo + crisp catchlight (or heart when praised)
+            ctx.fillStyle = '#ffffff';
+            if (s.expression === 'affection') {
+              this.drawHeartPath(ctx, ix - irisR * 0.3, iy - irisR * 0.28, irisR * 0.34);
+              ctx.fill();
+            } else {
+              const spGlow = ctx.createRadialGradient(ix - irisR * 0.34, iy - irisR * 0.34, 1, ix - irisR * 0.34, iy - irisR * 0.34, irisR * 0.36);
+              spGlow.addColorStop(0, 'rgba(255, 255, 255, 0.7)');
+              spGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+              ctx.fillStyle = spGlow;
+              ctx.beginPath();
+              ctx.arc(ix - irisR * 0.34, iy - irisR * 0.34, irisR * 0.36, 0, Math.PI * 2);
+              ctx.fill();
+
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.ellipse(ix - irisR * 0.34, iy - irisR * 0.34, irisR * 0.21, irisR * 0.18, -0.35, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Secondary lower-right glint
+            ctx.fillStyle = 'rgba(240, 214, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(ix + irisR * 0.35, iy + irisR * 0.37, irisR * 0.08, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Procedural eyelid droop for sleepy / eating expressions
+            if (s.expression === 'sleepy') {
+              const lidG = ctx.createLinearGradient(0, -ery, 0, ery * 0.2);
+              lidG.addColorStop(0, '#c044a8');
+              lidG.addColorStop(1, '#e878cc');
+              ctx.fillStyle = lidG;
+              ctx.fillRect(-erx * 1.4, -ery * 1.4, erx * 2.8, ery * 1.2);
+            } else if (s.expression === 'eating') {
+              const cheekG = ctx.createRadialGradient(0, ery * 0.85, erx * 0.2, 0, ery * 0.85, erx * 1.3);
+              cheekG.addColorStop(0, '#f078c8');
+              cheekG.addColorStop(1, '#b83c98');
+              ctx.fillStyle = cheekG;
+              ctx.beginPath();
+              ctx.ellipse(0, ery * 1.0, erx * 1.3, ery * 0.56, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(48, 8, 56, 0.75)';
+              ctx.lineWidth = 2.0;
+              ctx.beginPath();
+              ctx.arc(0, ery * 1.0, erx * 0.92, Math.PI * 1.15, Math.PI * 1.85);
+              ctx.stroke();
+            }
+
+            ctx.restore();
+
+            // Soft dark-plum upper eyelid rim shadow
+            ctx.strokeStyle = 'rgba(34, 4, 44, 0.92)';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, erx, ery, 0, Math.PI * 1.04, Math.PI * 1.96);
+            ctx.stroke();
+
+            ctx.restore();
+          }
+        }
+
+        drawContextMouth(ctx, s, bodyR) {
+          if (s.mouthState === 'none') return;
+          const my = bodyR * 0.26;
+          ctx.save();
+          ctx.translate(0, my);
+
+          if (s.mouthState === 'giggle') {
+            // Happy open-mouth giggle
+            const pulse = 1 + Math.sin(s.simTime * 28) * 0.12;
+            ctx.fillStyle = '#4a124e';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 12 * pulse, 9 * pulse, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ff7eb6';
+            ctx.beginPath();
+            ctx.ellipse(0, 4.5 * pulse, 7.5 * pulse, 4.2 * pulse, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (s.mouthState === 'chew') {
+            // Cute munching / chewing animation
+            const chew = Math.abs(Math.sin(s.simTime * 16));
+            ctx.fillStyle = '#4a124e';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 7 + chew * 4, 3 + chew * 6.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (s.mouthState === 'yawn') {
+            // Sleepy oval yawn
+            const open = Math.sin(clamp(s.mouthTimer / 1.15, 0, 1) * Math.PI);
+            ctx.fillStyle = '#4a124e';
+            ctx.beginPath();
+            ctx.ellipse(0, 2, 7.5 * open + 2, 11 * open + 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (s.mouthState === 'chirp') {
+            ctx.fillStyle = '#4a124e';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+
+        drawFoods(ctx, s) {
+          for (const f of s.foods) {
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.rot);
+
+            // Soft glow
+            const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, f.radius * 2.1);
+            glow.addColorStop(0, 'rgba(255, 210, 125, 0.55)');
+            glow.addColorStop(1, 'rgba(255, 110, 199, 0)');
+            ctx.fillStyle = glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, f.radius * 2.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (f.kind === 'starberry') {
+              ctx.fillStyle = '#ffd27d';
+              this.drawStarPath(ctx, 0, 0, 5, f.radius, f.radius * 0.48);
+              ctx.fill();
+            } else if (f.kind === 'mochi') {
+              ctx.fillStyle = '#ffb8ec';
+              ctx.beginPath();
+              ctx.ellipse(0, 2, f.radius, f.radius * 0.78, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.ellipse(-4, -3, 4, 2.2, -0.3, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              ctx.fillStyle = '#b892ff';
+              ctx.beginPath();
+              ctx.arc(0, 0, f.radius * 0.85, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#ffd27d';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, f.radius * 1.2, f.radius * 0.42, -0.4, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+
+        drawToys(ctx, s) {
+          for (const t of s.toys) {
+            const fade = t.life > t.maxLife - 1.2 ? clamp((t.maxLife - t.life) / 1.2, 0, 1) : 1;
+            ctx.save();
+            ctx.globalAlpha = fade;
+            ctx.translate(t.x, t.y);
+            ctx.rotate(t.rot);
+
+            if (t.kind === 'bubble') {
+              const g = ctx.createRadialGradient(-4, -4, 2, 0, 0, t.radius);
+              g.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+              g.addColorStop(0.7, 'rgba(184, 146, 255, 0.16)');
+              g.addColorStop(1, 'rgba(255, 156, 227, 0.65)');
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            } else if (t.kind === 'starball') {
+              const g = ctx.createRadialGradient(-3, -3, 2, 0, 0, t.radius);
+              g.addColorStop(0, '#fff2b2');
+              g.addColorStop(0.55, '#ff85d0');
+              g.addColorStop(1, '#9d7bff');
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              this.drawStarPath(ctx, 0, 0, 4, t.radius * 0.65, t.radius * 0.25);
+              ctx.fill();
+            } else {
+              // Glowing neon plasma orb
+              const g = ctx.createRadialGradient(0, 0, 2, 0, 0, t.radius * 1.4);
+              g.addColorStop(0, '#ffffff');
+              g.addColorStop(0.45, '#b892ff');
+              g.addColorStop(1, 'rgba(157, 123, 255, 0)');
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(0, 0, t.radius * 1.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+
+        drawParticles(ctx, s) {
+          for (const p of s.particles) {
+            const t = p.life / p.maxLife;
+            const alpha = t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8;
+            ctx.save();
+            ctx.globalAlpha = clamp(alpha, 0, 1);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+
+            if (p.type === 'heart') {
+              this.drawHeartPath(ctx, 0, 0, p.size);
+              ctx.fill();
+            } else if (p.type === 'zzz') {
+              ctx.font = `600 ${Math.round(p.size)}px -apple-system, sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.fillText('z', 0, 0);
+            } else if (p.type === 'crumb') {
+              ctx.beginPath();
+              ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
+              ctx.fill();
+            } else {
+              this.drawStarPath(ctx, 0, 0, 4, p.size, p.size * 0.35);
+              ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+
+        drawRadialHud(ctx, s, stage) {
+          ctx.save();
+          const r = DISPLAY_RADIUS - 14;
+          const arcs = [
+            { label: 'HUNGER', val: s.hunger, color: PALETTE.hudHunger, start: -Math.PI * 0.88, end: -Math.PI * 0.56 },
+            { label: 'AFFECT', val: s.affection, color: PALETTE.hudAffection, start: -Math.PI * 0.44, end: -Math.PI * 0.12 },
+            { label: 'ENERGY', val: s.energy, color: PALETTE.hudEnergy, start: Math.PI * 0.12, end: Math.PI * 0.44 },
+            { label: 'HAPPY', val: s.happiness, color: PALETTE.hudHappiness, start: Math.PI * 0.56, end: Math.PI * 0.88 },
+          ];
+
+          ctx.lineCap = 'round';
+          for (const a of arcs) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = 5.5;
+            ctx.beginPath();
+            ctx.arc(CENTER, CENTER, r, a.start, a.end);
+            ctx.stroke();
+
+            const span = (a.end - a.start) * clamp(a.val / 100, 0.02, 1);
+            ctx.strokeStyle = a.color;
+            ctx.globalAlpha = 0.88;
+            ctx.beginPath();
+            ctx.arc(CENTER, CENTER, r, a.start, a.start + span);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+
+            const mid = (a.start + a.end) * 0.5;
+            const lx = CENTER + Math.cos(mid) * (r - 26);
+            const ly = CENTER + Math.sin(mid) * (r - 26);
+            const text = `${a.label} ${Math.round(a.val)}`;
+            ctx.font = '600 9px -apple-system, BlinkMacSystemFont, sans-serif';
+            const tw = ctx.measureText(text).width + 10;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+            ctx.beginPath();
+            ctx.roundRect(lx - tw * 0.5, ly - 7, tw, 14, 7);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(243, 234, 247, 0.84)';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, lx, ly);
+          }
+
+          ctx.fillStyle = 'rgba(255, 214, 241, 0.88)';
+          ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(stage.name.toUpperCase(), CENTER, 32);
+
+          ctx.fillStyle = 'rgba(184, 146, 255, 0.88)';
+          ctx.font = '500 11px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.fillText(`${s.mood} · Clean ${Math.round(s.cleanliness)}%`, CENTER, DISPLAY_SIZE - 28);
+
+          ctx.restore();
+        }
+
+        drawHeartPath(ctx, x, y, size) {
+          ctx.beginPath();
+          const topY = y - size * 0.3;
+          ctx.moveTo(x, y + size * 0.65);
+          ctx.bezierCurveTo(x - size, y, x - size * 0.9, topY - size * 0.55, x, topY);
+          ctx.bezierCurveTo(x + size * 0.9, topY - size * 0.55, x + size, y, x, y + size * 0.65);
+          ctx.closePath();
+        }
+
+        drawStarPath(ctx, cx, cy, spikes, outerR, innerR) {
+          let rot = (Math.PI / 2) * 3;
+          const step = Math.PI / spikes;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - outerR);
+          for (let i = 0; i < spikes; i++) {
+            ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+            rot += step;
+            ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+            rot += step;
+          }
+          ctx.closePath();
+        }
+      }
+
+      /* =====================================================================
+       * 5. POINTER / TOUCH GESTURE RECOGNIZER
+       * ===================================================================== */
+      class InputController {
+        constructor(canvas, sim, onFirstInteract) {
+          this.canvas = canvas;
+          this.sim = sim;
+          this.onFirstInteract = onFirstInteract;
+          this.activePointerId = null;
+          this.downX = 0;
+          this.downY = 0;
+          this.downTime = 0;
+          this.lastX = 0;
+          this.lastY = 0;
+          this.lastTime = 0;
+          this.lastDx = 0;
+          this.startedNearEdge = false;
+          this.edgeToySpawned = false;
+          this.totalTravel = 0;
+          this.reversals = 0;
+          this.speedEma = 0;
+
+          canvas.addEventListener('pointerdown', (e) => this.onDown(e));
+          canvas.addEventListener('pointermove', (e) => this.onMove(e));
+          canvas.addEventListener('pointerup', (e) => this.onUp(e));
+          canvas.addEventListener('pointercancel', (e) => this.onUp(e));
+          canvas.addEventListener('pointerleave', () => {
+            if (this.activePointerId === null) {
+              this.sim.state.touchActive = false;
+            }
+          });
+        }
+
+        toLogical(e) {
+          const rect = this.canvas.getBoundingClientRect();
+          const x = ((e.clientX - rect.left) / rect.width) * DISPLAY_SIZE;
+          const y = ((e.clientY - rect.top) / rect.height) * DISPLAY_SIZE;
+          return { x, y };
+        }
+
+        onDown(e) {
+          this.onFirstInteract();
+          const pt = this.toLogical(e);
+          const distCenter = hypot(pt.x - CENTER, pt.y - CENTER);
+          if (distCenter > DISPLAY_RADIUS) return;
+
+          this.activePointerId = e.pointerId;
+          try {
+            this.canvas.setPointerCapture(e.pointerId);
+          } catch (_) {}
+
+          const now = performance.now();
+          this.downX = this.lastX = pt.x;
+          this.downY = this.lastY = pt.y;
+          this.downTime = this.lastTime = now;
+          this.lastDx = 0;
+          this.totalTravel = 0;
+          this.reversals = 0;
+          this.speedEma = 0;
+          this.startedNearEdge = distCenter > 175;
+          this.edgeToySpawned = false;
+
+          this.sim.state.touchActive = true;
+          this.sim.state.touchX = pt.x;
+          this.sim.state.touchY = pt.y;
+        }
+
+        onMove(e) {
+          const pt = this.toLogical(e);
+          const s = this.sim.state;
+
+          // Hover eye tracking on desktop mouse
+          if (this.activePointerId === null) {
+            if (hypot(pt.x - CENTER, pt.y - CENTER) <= DISPLAY_RADIUS) {
+              s.touchActive = true;
+              s.touchX = pt.x;
+              s.touchY = pt.y;
+            }
+            return;
+          }
+          if (e.pointerId !== this.activePointerId) return;
+
+          const now = performance.now();
+          const dt = Math.max(0.004, (now - this.lastTime) / 1000);
+          const dx = pt.x - this.lastX;
+          const dy = pt.y - this.lastY;
+          const stepDist = hypot(dx, dy);
+          const speed = stepDist / dt;
+          this.speedEma = lerp(this.speedEma, speed, 0.35);
+          this.totalTravel += stepDist;
+
+          // Detect rapid direction reversals for tickling
+          if (Math.abs(dx) > 2.5) {
+            if (this.lastDx !== 0 && Math.sign(dx) !== Math.sign(this.lastDx)) {
+              this.reversals += 1;
+            }
+            this.lastDx = dx;
+          }
+
+          // Edge-swipe inward spawns a bouncy toy
+          if (this.startedNearEdge && !this.edgeToySpawned && this.totalTravel > 36) {
+            const dNow = hypot(pt.x - CENTER, pt.y - CENTER);
+            const dDown = hypot(this.downX - CENTER, this.downY - CENTER);
+            if (dDown - dNow > 24) {
+              this.edgeToySpawned = true;
+              this.sim.spawnToyFromEdge(pt.x, pt.y, (pt.x - this.downX) * 5.2, (pt.y - this.downY) * 5.2);
+            }
+          }
+
+          // Petting vs Tickling when touching near the puffball body
+          const distToBody = hypot(pt.x - s.x, pt.y - s.y);
+          const bodyR = this.sim.getStageSpec().baseRadius;
+          if (!this.edgeToySpawned && distToBody < bodyR * 1.32 && stepDist > 0.6) {
+            const isTickle = this.speedEma > 460 || (this.speedEma > 280 && this.reversals >= 2);
+            this.sim.handleRub(pt.x, pt.y, this.speedEma, isTickle, dt);
+          }
+
+          s.touchX = pt.x;
+          s.touchY = pt.y;
+          this.lastX = pt.x;
+          this.lastY = pt.y;
+          this.lastTime = now;
+        }
+
+        onUp(e) {
+          if (e.pointerId !== this.activePointerId) return;
+          const pt = this.toLogical(e);
+          const elapsed = performance.now() - this.downTime;
+
+          // Tap / quick poke recognition
+          if (!this.edgeToySpawned && this.totalTravel < 16 && elapsed < 320) {
+            const s = this.sim.state;
+            if (hypot(pt.x - s.x, pt.y - s.y) < this.sim.getStageSpec().baseRadius * 1.25) {
+              this.sim.handlePoke(pt.x, pt.y);
+            }
+          }
+
+          this.activePointerId = null;
+          this.sim.state.touchActive = false;
+        }
+      }
+
+      /* =====================================================================
+       * 6. BOOTSTRAP & MENU BAR WIRING
+       * ===================================================================== */
+      const canvas = document.getElementById('amoled-canvas');
+      const topMenu = document.getElementById('top-menu');
+      const btnMenuToggle = document.getElementById('btn-menu-toggle');
+      const btnFeed = document.getElementById('btn-feed');
+      const btnPraise = document.getElementById('btn-praise');
+      const btnGroom = document.getElementById('btn-groom');
+      const btnSleep = document.getElementById('btn-sleep');
+      const btnStats = document.getElementById('btn-stats');
+      const btnFastForward = document.getElementById('btn-fastforward');
+      const btnMute = document.getElementById('btn-mute');
+      const lblMute = document.getElementById('lbl-mute');
+      const gestureHint = document.getElementById('gesture-hint');
+
+      const audio = new AudioEngine();
+      const sim = new CompanionSimulation(audio);
+      const renderer = new AMOLEDRenderer(canvas, sim);
+
+      const dismissHint = () => {
+        gestureHint.classList.add('hidden');
+      };
+
+      new InputController(canvas, sim, dismissHint);
+
+      function syncMenuButtons() {
+        btnSleep.setAttribute('aria-pressed', String(sim.state.isSleeping));
+        btnStats.setAttribute('aria-pressed', String(sim.state.showStatsHud));
+        btnMute.setAttribute('aria-pressed', String(sim.state.muted));
+        lblMute.textContent = sim.state.muted ? 'Muted' : 'Sound';
+      }
+      syncMenuButtons();
+
+      btnMenuToggle.addEventListener('click', () => {
+        const isOpen = topMenu.getAttribute('data-open') === 'true';
+        topMenu.setAttribute('data-open', String(!isOpen));
+        btnMenuToggle.setAttribute('aria-expanded', String(!isOpen));
+      });
+
+      btnFeed.addEventListener('click', () => {
+        dismissHint();
+        sim.triggerFeed();
+        syncMenuButtons();
+      });
+
+      btnPraise.addEventListener('click', () => {
+        dismissHint();
+        sim.triggerPraise();
+        syncMenuButtons();
+      });
+
+      btnGroom.addEventListener('click', () => {
+        dismissHint();
+        sim.triggerGroom();
+        syncMenuButtons();
+      });
+
+      btnSleep.addEventListener('click', () => {
+        dismissHint();
+        sim.toggleSleep();
+        syncMenuButtons();
+      });
+
+      btnStats.addEventListener('click', () => {
+        sim.state.showStatsHud = !sim.state.showStatsHud;
+        sim.save();
+        syncMenuButtons();
+      });
+
+      btnFastForward.addEventListener('click', () => {
+        sim.fastForward(2);
+        syncMenuButtons();
+      });
+
+      btnMute.addEventListener('click', () => {
+        sim.state.muted = !sim.state.muted;
+        audio.setMuted(sim.state.muted);
+        sim.save();
+        syncMenuButtons();
+      });
+
+      window.addEventListener('resize', () => renderer.resize());
+
+      // Main 60fps animation loop
+      let lastTs = performance.now();
+      function frame(ts) {
+        const dt = (ts - lastTs) / 1000;
+        lastTs = ts;
+        sim.update(dt);
+        renderer.render();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      // Periodic auto-save + immediate save on background/close
+      setInterval(() => sim.save(), 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          sim.save();
+        } else {
+          const nowMs = Date.now();
+          const missedSec = Math.max(0, (nowMs - sim.lastWallMs) / 1000);
+          sim.lastWallMs = nowMs;
+          if (missedSec > 0.25) {
+            sim.advanceSimulationTime(missedSec);
+            syncMenuButtons();
+          }
+        }
+      });
+      window.addEventListener('pagehide', () => sim.save());
+
+      // Clean diagnostic hook for automated testing & ESP32 telemetry parity
+      window.__COMPANION__ = {
+        get state() {
+          return sim.state;
+        },
+        get stage() {
+          return sim.getStageSpec();
+        },
+        feed: () => sim.triggerFeed(),
+        praise: () => sim.triggerPraise(),
+        groom: () => sim.triggerGroom(),
+        toggleSleep: (v) => {
+          sim.toggleSleep(v);
+          syncMenuButtons();
+        },
+        fastForward: (h) => sim.fastForward(h),
+        spawnToy: (x, y, vx, vy) => sim.spawnToyFromEdge(x, y, vx, vy),
+      };
+    })();
+  </script>
+</body>
+</html>
