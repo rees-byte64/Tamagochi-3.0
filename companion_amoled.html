@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#050507" />
   <title>Puffball — 466×466 Circular AMOLED Companion</title>
+  <link rel="preload" as="image" href="assets/fluff/fluff-game.webp">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23000000' stroke='%23f45db8' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23ff6ec7'/%3E%3Ccircle cx='26' cy='30' r='3.2' fill='%23ffffff'/%3E%3Ccircle cx='38' cy='30' r='3.2' fill='%23ffffff'/%3E%3Ccircle cx='26.5' cy='30' r='1.8' fill='%2316071c'/%3E%3Ccircle cx='38.5' cy='30' r='1.8' fill='%2316071c'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -1601,18 +1602,40 @@
           this.dpr = 1;
           this.furRefR = 116; // Normalized baking radius (scaled dynamically per growth stage)
           this.furSpriteSpan = 344; // Covers [-172, +172] around creature center
-          this.furCaches = {
+          this.furLocks = {
+            awake: this.bakeFurLockClusters(false),
+            sleep: this.bakeFurLockClusters(true),
+          };
+          this.portrait = null;
+          this.proceduralCoat = null;
+          const atlas = new Image();
+          atlas.onload = () => {
+            // The atlas contains a 768px square coat and a 192px iris at its top right.
+            const coatSize = 768;
+            const sleep = document.createElement('canvas');
+            sleep.width = sleep.height = coatSize;
+            const sleepCtx = sleep.getContext('2d');
+            sleepCtx.drawImage(atlas, 0, 0, coatSize, coatSize, 0, 0, coatSize, coatSize);
+            sleepCtx.globalCompositeOperation = 'source-atop';
+            sleepCtx.fillStyle = 'rgba(33, 15, 71, 0.44)';
+            sleepCtx.fillRect(0, 0, coatSize, coatSize);
+            this.portrait = { atlas, sleep, coatSize, irisSize: 192 };
+            this.proceduralCoat = null;
+          };
+          atlas.src = 'assets/fluff/fluff-game.webp';
+          this.resize();
+        }
+
+        bakeProceduralCoat() {
+          return {
             awakeRear: this.bakeRearHaloCanvas(false),
             sleepRear: this.bakeRearHaloCanvas(true),
-            awakeLocks: this.bakeFurLockClusters(false),
-            sleepLocks: this.bakeFurLockClusters(true),
             awakeOpenBody: this.bakeBodyFurCanvas(false, true),
             awakeClosedBody: this.bakeBodyFurCanvas(false, false),
             sleepBody: this.bakeBodyFurCanvas(true, false),
             awakeFace: this.bakeFaceOverlayCanvas(false),
             sleepFace: this.bakeFaceOverlayCanvas(true),
           };
-          this.resize();
         }
 
         makeRand(seedInit) {
@@ -1974,7 +1997,7 @@
         }
 
         drawDynamicFurLocks(ctx, s, stage, bodyR) {
-          const locks = s.isSleeping ? this.furCaches.sleepLocks : this.furCaches.awakeLocks;
+          const locks = s.isSleeping ? this.furLocks.sleep : this.furLocks.awake;
           const touchLocalX = s.touchActive ? (s.touchX - s.x) / s.scaleX : 9999;
           const touchLocalY = s.touchActive ? (s.touchY - s.y) / s.scaleY : 9999;
           const swaySpeed = s.isSleeping ? 1.4 : s.tickleHeat > 0.2 ? 9.5 : 2.8;
@@ -2095,69 +2118,47 @@
 
           const spriteRatio = (bodyR / this.furRefR) * (1 + s.furPuffBoost * 0.05);
           const drawSize = this.furSpriteSpan * spriteRatio;
-          const rearSize = drawSize * (1 + s.furFlare * 0.35);
           const eyesClosed = s.expression === 'sleeping' || s.expression === 'happy' || s.expression === 'tickled';
-
-          const rearSprite = s.isSleeping ? this.furCaches.sleepRear : this.furCaches.awakeRear;
-          const bodySprite = s.isSleeping
-            ? this.furCaches.sleepBody
-            : eyesClosed
-              ? this.furCaches.awakeClosedBody
-              : this.furCaches.awakeOpenBody;
-          const faceSprite = s.isSleeping ? this.furCaches.sleepFace : this.furCaches.awakeFace;
-
-          // 2.5D Head-turn parallax + secondary fur spring lag
-          const pxRear = -s.gazeX * 5.0 + s.furLagX * 0.72;
-          const pyRear = -s.gazeY * 4.0 + s.furLagY * 0.72;
-          const pxMuzzle = s.gazeX * 7.5 + s.furLagX * 0.36;
-          const pyMuzzle = s.gazeY * 5.5 + s.furLagY * 0.42;
-
-          // Layer 1 (depth -1): Backlit rear silhouette halo with spring lag & bounce flare
-          ctx.drawImage(rearSprite, -rearSize * 0.5 + pxRear, -rearSize * 0.5 + pyRear, rearSize, rearSize);
-
-          // Layer 1.5 (depth -0.5): 24 dynamic clumped fur locks that bend, ripple & bounce!
-          this.drawDynamicFurLocks(ctx, s, stage, bodyR);
-
-          // Layer 2 (depth 0): Core 3D spherical fur volume
-          ctx.drawImage(bodySprite, -drawSize * 0.5 + s.furLagX * 0.14, -drawSize * 0.5 + s.furLagY * 0.14, drawSize, drawSize);
+          if (this.portrait) {
+            this.drawDynamicFurLocks(ctx, s, stage, bodyR);
+            const { atlas, sleep, coatSize } = this.portrait;
+            const size = drawSize * (1 + s.furFlare * 0.14);
+            const coatX = -size * 0.5 + s.furLagX * 0.24 - s.gazeX * 2.5;
+            const coatY = -size * 0.5 + s.furLagY * 0.24 - s.gazeY * 2;
+            ctx.drawImage(s.isSleeping ? sleep : atlas, 0, 0, coatSize, coatSize,
+              coatX, coatY, size, size);
+          } else {
+            this.proceduralCoat ??= this.bakeProceduralCoat();
+            const coat = this.proceduralCoat;
+            const rearSize = drawSize * (1 + s.furFlare * 0.35);
+            const pxRear = -s.gazeX * 5.0 + s.furLagX * 0.72;
+            const pyRear = -s.gazeY * 4.0 + s.furLagY * 0.72;
+            ctx.drawImage(s.isSleeping ? coat.sleepRear : coat.awakeRear,
+              -rearSize * 0.5 + pxRear, -rearSize * 0.5 + pyRear, rearSize, rearSize);
+            this.drawDynamicFurLocks(ctx, s, stage, bodyR);
+            const body = s.isSleeping ? coat.sleepBody : eyesClosed ? coat.awakeClosedBody : coat.awakeOpenBody;
+            ctx.drawImage(body, -drawSize * 0.5 + s.furLagX * 0.14, -drawSize * 0.5 + s.furLagY * 0.14, drawSize, drawSize);
+          }
 
           // Layer 3: Real-time swaying & touch-reactive wisps
+          if (this.portrait) ctx.globalAlpha = 0.27 + Math.min(s.tickleHeat + s.furRippleAmp, 1) * 0.25;
           this.drawLiveReactiveFur(ctx, s, stage, bodyR);
+          ctx.globalAlpha = 1;
 
           // Layer 4: Mess spots & soft 3D cheek blush
           this.drawMessSpots(ctx, s, bodyR);
           this.drawBlush(ctx, s, bodyR);
 
-          // Layer 5 (depth +0.5): Soulful 3D glass eyes nestled inside fur sockets
-          if (eyesClosed) {
-            this.drawEyes(ctx, s, stage, bodyR);
-          } else {
-            this.drawEyes(ctx, s, stage, bodyR);
-            // Layer 6 (depth +1): Protruding 3D muzzle ridge & cheeks jiggling with secondary spring
-            ctx.drawImage(faceSprite, -drawSize * 0.5 + pxMuzzle, -drawSize * 0.5 + pyMuzzle, drawSize, drawSize);
+          this.drawEyes(ctx, s, stage, bodyR, eyesClosed);
+          if (!this.portrait) {
+            if (!eyesClosed) {
+              const pxMuzzle = s.gazeX * 7.5 + s.furLagX * 0.36;
+              const pyMuzzle = s.gazeY * 5.5 + s.furLagY * 0.42;
+              const face = s.isSleeping ? this.proceduralCoat.sleepFace : this.proceduralCoat.awakeFace;
+              ctx.drawImage(face, -drawSize * 0.5 + pxMuzzle, -drawSize * 0.5 + pyMuzzle, drawSize, drawSize);
+            }
+            this.drawProceduralBloom(ctx, s, bodyR);
           }
-
-          // Layer 7: Studio Post-Processing — Soft Subsurface Key-Light Bloom & Backlit Fur Glow (no circular dark ring)
-          ctx.save();
-          ctx.globalCompositeOperation = 'screen';
-          const keyBloom = ctx.createRadialGradient(-bodyR * 0.22, -bodyR * 0.34, bodyR * 0.04, -bodyR * 0.08, -bodyR * 0.14, bodyR * 1.15);
-          keyBloom.addColorStop(0, s.isSleeping ? 'rgba(210, 175, 255, 0.10)' : 'rgba(255, 196, 238, 0.18)');
-          keyBloom.addColorStop(0.45, s.isSleeping ? 'rgba(145, 110, 230, 0.05)' : 'rgba(244, 110, 198, 0.09)');
-          keyBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = keyBloom;
-          ctx.beginPath();
-          ctx.arc(0, 0, bodyR * 1.25, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Cool iridescent lavender bounce-fill on lower flanks
-          const coolFill = ctx.createRadialGradient(bodyR * 0.36, bodyR * 0.42, bodyR * 0.05, bodyR * 0.25, bodyR * 0.3, bodyR * 0.95);
-          coolFill.addColorStop(0, s.isSleeping ? 'rgba(130, 108, 255, 0.10)' : 'rgba(168, 128, 255, 0.13)');
-          coolFill.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = coolFill;
-          ctx.beginPath();
-          ctx.arc(0, 0, bodyR * 1.25, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
 
           // Context-sensitive mouth (only during giggle/chew/yawn/chirp)
           this.drawContextMouth(ctx, s, bodyR);
@@ -2190,6 +2191,28 @@
             this.drawRadialHud(ctx, s, stage);
           }
 
+          ctx.restore();
+        }
+
+        drawProceduralBloom(ctx, s, bodyR) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          const keyBloom = ctx.createRadialGradient(-bodyR * 0.22, -bodyR * 0.34, bodyR * 0.04, -bodyR * 0.08, -bodyR * 0.14, bodyR * 1.15);
+          keyBloom.addColorStop(0, s.isSleeping ? 'rgba(210, 175, 255, 0.10)' : 'rgba(255, 196, 238, 0.18)');
+          keyBloom.addColorStop(0.45, s.isSleeping ? 'rgba(145, 110, 230, 0.05)' : 'rgba(244, 110, 198, 0.09)');
+          keyBloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = keyBloom;
+          ctx.beginPath();
+          ctx.arc(0, 0, bodyR * 1.25, 0, Math.PI * 2);
+          ctx.fill();
+
+          const coolFill = ctx.createRadialGradient(bodyR * 0.36, bodyR * 0.42, bodyR * 0.05, bodyR * 0.25, bodyR * 0.3, bodyR * 0.95);
+          coolFill.addColorStop(0, s.isSleeping ? 'rgba(130, 108, 255, 0.10)' : 'rgba(168, 128, 255, 0.13)');
+          coolFill.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = coolFill;
+          ctx.beginPath();
+          ctx.arc(0, 0, bodyR * 1.25, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
         }
 
@@ -2302,14 +2325,14 @@
           ctx.restore();
         }
 
-        drawEyes(ctx, s, stage, bodyR) {
-          const eyeSpacing = bodyR * 0.355;
-          const eyeY = -bodyR * 0.01 + s.gazeY * 5.2;
+        drawEyes(ctx, s, stage, bodyR, eyesClosed) {
+          const portrait = this.portrait;
+          const eyeSpacing = bodyR * (portrait ? 0.331 : 0.355);
+          const eyeY = -bodyR * (portrait ? 0.025 : 0.01) + s.gazeY * 5.2;
           const eyeXShift = s.gazeX * 6.2;
-          const rEye = bodyR * 0.252 * stage.eyeScale;
+          const rEye = bodyR * (portrait ? 0.197 : 0.252) * stage.eyeScale;
 
           const blinkAmt = s.blinkProgress <= 1 ? s.blinkProgress : 2 - s.blinkProgress;
-          const eyesClosed = s.expression === 'sleeping' || s.expression === 'happy' || s.expression === 'tickled';
 
           for (const side of [-1, 1]) {
             // Subtle 3D perspective compression on far eye when turning head
@@ -2323,13 +2346,15 @@
             // Deep plush fur eye-socket shadow recess (nests the 3D eyeball deeply in fur)
             if (!eyesClosed) {
               const sock = ctx.createRadialGradient(0, rEye * 0.06, rEye * 0.78, 0, rEye * 0.06, rEye * 1.28);
-              sock.addColorStop(0, 'rgba(28, 3, 38, 0.88)');
-              sock.addColorStop(0.62, 'rgba(54, 10, 66, 0.44)');
+              sock.addColorStop(0, portrait ? 'rgba(28, 3, 38, 0.66)' : 'rgba(28, 3, 38, 0.88)');
+              sock.addColorStop(0.62, portrait ? 'rgba(54, 10, 66, 0.26)' : 'rgba(54, 10, 66, 0.44)');
               sock.addColorStop(1, 'rgba(54, 10, 66, 0)');
               ctx.fillStyle = sock;
               ctx.beginPath();
               ctx.ellipse(0, 0, rEye * 1.28 * perspX, rEye * 1.28, 0, 0, Math.PI * 2);
+              if (portrait) ctx.globalAlpha = 1 - blinkAmt;
               ctx.fill();
+              ctx.globalAlpha = 1;
             }
 
             if (s.expression === 'sleeping') {
@@ -2397,10 +2422,10 @@
             ctx.fillRect(-erx * 1.4, -ery * 1.4, erx * 2.8, ery * 2.8);
 
             // Slight adorable inward bias at rest + smooth gaze tracking
-            const inwardBias = -side * erx * 0.09;
+            const inwardBias = -side * erx * (portrait ? 0.17 : 0.09);
             const ix = inwardBias + s.gazeX * erx * 0.26;
             const iy = s.gazeY * ery * 0.24;
-            const irisR = erx * (s.expression === 'startled' ? 0.68 : 0.77);
+            const irisR = erx * (s.expression === 'startled' ? 0.68 : portrait ? 0.84 : 0.77);
 
             // Crisp dark plum outer limbal ring
             ctx.fillStyle = '#2d0834';
@@ -2408,21 +2433,27 @@
             ctx.arc(ix, iy, irisR, 0, Math.PI * 2);
             ctx.fill();
 
-            // Vibrant luminous violet-magenta iris ring
-            const irisGrad = ctx.createRadialGradient(ix, iy + irisR * 0.24, irisR * 0.44, ix, iy, irisR * 0.94);
-            irisGrad.addColorStop(0, '#461052');
-            irisGrad.addColorStop(0.66, '#9630a8');
-            irisGrad.addColorStop(0.88, '#e186ef');
-            irisGrad.addColorStop(1, '#481252');
-            ctx.fillStyle = irisGrad;
-            ctx.beginPath();
-            ctx.arc(ix, iy, irisR * 0.93, 0, Math.PI * 2);
-            ctx.fill();
+            if (portrait) {
+              const { atlas, coatSize, irisSize } = portrait;
+              ctx.drawImage(atlas, coatSize, 0, irisSize, irisSize,
+                ix - irisR, iy - irisR, irisR * 2, irisR * 2);
+            } else {
+              const irisGrad = ctx.createRadialGradient(ix, iy + irisR * 0.24, irisR * 0.44, ix, iy, irisR * 0.94);
+              irisGrad.addColorStop(0, '#461052');
+              irisGrad.addColorStop(0.66, '#9630a8');
+              irisGrad.addColorStop(0.88, '#e186ef');
+              irisGrad.addColorStop(1, '#481252');
+              ctx.fillStyle = irisGrad;
+              ctx.beginPath();
+              ctx.arc(ix, iy, irisR * 0.93, 0, Math.PI * 2);
+              ctx.fill();
+            }
 
             // Deep glossy black pupil
-            const pupilMul = s.expression === 'startled' ? 0.56 : s.expression === 'hungry' ? 0.78 : 0.74;
+            const pupilMul = s.expression === 'startled' ? 0.56
+              : (portrait ? 0.78 : 0.74) + (s.expression === 'hungry' ? 0.04 : 0);
             const pupGrad = ctx.createRadialGradient(ix, iy - irisR * 0.1, irisR * 0.05, ix, iy, irisR * pupilMul);
-            pupGrad.addColorStop(0, '#18061f');
+            pupGrad.addColorStop(0, portrait ? '#09040e' : '#18061f');
             pupGrad.addColorStop(1, '#060109');
             ctx.fillStyle = pupGrad;
             ctx.beginPath();
@@ -2463,6 +2494,13 @@
               ctx.beginPath();
               ctx.ellipse(ix - irisR * 0.34, iy - irisR * 0.34, irisR * 0.21, irisR * 0.18, -0.35, 0, Math.PI * 2);
               ctx.fill();
+
+              if (portrait) {
+                ctx.fillStyle = 'rgba(210, 183, 235, 0.34)';
+                ctx.beginPath();
+                ctx.arc(ix + irisR * 0.41, iy - irisR * 0.43, irisR * 0.17, 0, Math.PI * 2);
+                ctx.fill();
+              }
             }
 
             // Secondary lower-right glint
@@ -2496,8 +2534,8 @@
             ctx.restore();
 
             // Soft dark-plum upper eyelid rim shadow
-            ctx.strokeStyle = 'rgba(34, 4, 44, 0.92)';
-            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = portrait ? 'rgba(34, 4, 44, 0.58)' : 'rgba(34, 4, 44, 0.92)';
+            ctx.lineWidth = portrait ? 1.4 : 2.6;
             ctx.beginPath();
             ctx.ellipse(0, 0, erx, ery, 0, Math.PI * 1.04, Math.PI * 1.96);
             ctx.stroke();
