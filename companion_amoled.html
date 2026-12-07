@@ -455,6 +455,10 @@
 
       const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
       const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (lo, hi, v) => {
+        const t = clamp((v - lo) / (hi - lo), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
       const hypot = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
 
       /* =====================================================================
@@ -850,18 +854,17 @@
           // Real-time touch-reactive foreground strands (~125 strands for finger combing, tickle puff, & breathing sway)
           const liveStrands = [];
           for (let i = 0; i < 125; i++) {
-            const angle = (i / 125) * Math.PI * 2 + (rand() - 0.5) * 0.04;
+            const angle = rand() * Math.PI * 2;
             const nx = Math.cos(angle);
             const ny = Math.sin(angle);
             const lav = lavenderStrength(nx * 0.9, ny * 0.9);
-            const isWhisker = i % 5 === 0;
+            const isWhisker = rand() < 0.17;
             liveStrands.push({
               angle,
-              baseR: 0.86 + rand() * 0.14,
-              len: (isWhisker ? 0.28 : 0.17) + rand() * 0.09,
-              curve: (rand() - 0.5) * 0.42 + (ny > 0.08 ? 0.14 * Math.sign(nx || 1) : 0),
+              baseR: 0.84 + rand() * 0.16,
+              len: isWhisker ? 0.25 + rand() * 0.14 : 0.12 + rand() * 0.15,
+              curve: (rand() - 0.5) * 0.68 + (ny > 0.08 ? 0.14 * Math.sign(nx) : 0),
               phase: rand() * Math.PI * 2,
-              width: isWhisker ? 0.75 : 1.05,
               bucket:
                 lav > 0.36
                   ? rand() > 0.42
@@ -1581,6 +1584,9 @@
           } else if (s.energy < 28 || s.yawnTimer > 0) {
             s.expression = 'sleepy';
             s.mood = 'Sleepy';
+          } else if (s.affection < 32) {
+            s.expression = 'pout';
+            s.mood = 'Lonely';
           } else if (s.happiness > 78 && s.affection > 72) {
             s.expression = 'curious';
             s.mood = 'Radiant';
@@ -1610,20 +1616,37 @@
           this.proceduralCoat = null;
           const atlas = new Image();
           atlas.onload = () => {
-            // The atlas contains a 768px square coat and a 192px iris at its top right.
             const coatSize = 768;
-            const sleep = document.createElement('canvas');
-            sleep.width = sleep.height = coatSize;
-            const sleepCtx = sleep.getContext('2d');
-            sleepCtx.drawImage(atlas, 0, 0, coatSize, coatSize, 0, 0, coatSize, coatSize);
-            sleepCtx.globalCompositeOperation = 'source-atop';
-            sleepCtx.fillStyle = 'rgba(33, 15, 71, 0.44)';
-            sleepCtx.fillRect(0, 0, coatSize, coatSize);
-            this.portrait = { atlas, sleep, coatSize, irisSize: 192 };
+            const irisSize = 192;
+            // Reference eye geometry in the 964px square used to sample the coat.
+            const referenceScale = this.furSpriteSpan / (this.furRefR * 964);
+            const reference = atlas.naturalWidth >= coatSize + 3 * irisSize && atlas.naturalHeight >= coatSize
+              ? { spacing: 113.5 * referenceScale, y: -11 * referenceScale, radius: 64 * referenceScale,
+                  tileSpan: 224 / 64 } : null;
+            const sleep = this.bakeSleepTint(atlas, 0, 0, coatSize, coatSize);
+            const sleepLids = atlas.naturalWidth >= coatSize + 2 * irisSize && atlas.naturalHeight >= coatSize
+              ? this.bakeSleepTint(atlas, coatSize, irisSize, 2 * irisSize, irisSize) : null;
+            this.portrait = { atlas, sleep, sleepLids, coatSize, irisSize, reference };
             this.proceduralCoat = null;
           };
-          atlas.src = 'assets/fluff/fluff-game.webp';
+          atlas.onerror = () => {
+            atlas.onerror = null;
+            atlas.src = 'assets/fluff/fluff-game.webp';
+          };
+          atlas.src = 'assets/fluff/fluff-reference.webp';
           this.resize();
+        }
+
+        bakeSleepTint(atlas, x, y, width, height) {
+          const sleep = document.createElement('canvas');
+          sleep.width = width;
+          sleep.height = height;
+          const ctx = sleep.getContext('2d');
+          ctx.drawImage(atlas, x, y, width, height, 0, 0, width, height);
+          ctx.globalCompositeOperation = 'source-atop';
+          ctx.fillStyle = 'rgba(33, 15, 71, 0.44)';
+          ctx.fillRect(0, 0, width, height);
+          return sleep;
         }
 
         bakeProceduralCoat() {
@@ -1946,18 +1969,25 @@
           return off;
         }
 
-        // Depth Layer -0.5: 24 compact plush clumped fur-lock sprites tucked smoothly into the 3D contour
+        // Depth Layer -0.5: Loose animated locks tucked into the silhouette.
         bakeFurLockClusters(isSleep) {
-          const count = 24;
-          const size = 54;
+          const size = 64;
           const scale = 2;
-          const rand = this.makeRand(this.sim.furLayers.bakeSeed + 7919 + (isSleep ? 97 : 0));
+          const rand = this.makeRand(this.sim.furLayers.bakeSeed + 7919);
+          // Both palettes use the same groom, so switching to sleep only changes the color.
+          const gaps = Array.from({ length: 20 }, () => 0.42 + 1.45 * rand());
+          const angleScale = 2 * Math.PI / gaps.reduce((sum, gap) => sum + gap, 0);
+          let angle = rand() * Math.PI * 2;
           const locks = [];
 
-          for (let i = 0; i < count; i++) {
-            const angle = (i / count) * Math.PI * 2;
+          for (const gap of gaps) {
+            angle += angleScale * gap;
             const nxCenter = Math.cos(angle) * 0.92;
             const nyCenter = Math.sin(angle) * 0.92;
+            const spread = 13 + rand() * 14;
+            const reach = 21 + rand() ** 2 * 14;
+            const bend = (rand() - 0.5) * 0.58;
+            const rootR = 0.75 + rand() * 0.075;
             const off = document.createElement('canvas');
             off.width = size * scale;
             off.height = size * scale;
@@ -1966,12 +1996,14 @@
             ctx.translate(size * 0.26, size * 0.5);
             ctx.lineCap = 'round';
 
-            for (let s = 0; s < 70; s++) {
-              const rootY = (rand() - 0.5) * 18;
-              const rootX = rand() * 6;
-              const len = 14 + rand() * 14;
-              const pinch = -rootY * 0.022 + (rand() - 0.5) * 0.24;
-              const curve = (rand() - 0.5) * 0.28;
+            const strands = Math.round(35 + spread);
+            for (let i = 0; i < strands; i++) {
+              const isGuardHair = rand() < 0.20;
+              const rootY = (rand() + rand() - 1) * spread * 0.5;
+              const rootX = rand() * 7 - (isGuardHair ? 0 : 3);
+              const len = reach * (isGuardHair ? 0.74 + rand() * 0.26 : 0.40 + rand() * 0.34);
+              const pinch = bend - rootY * 0.01 + (rand() - 0.5) * 0.38;
+              const curve = (rand() - 0.5) * 0.46;
 
               const ex = rootX + Math.cos(pinch + curve * 0.3) * len;
               const ey = rootY + Math.sin(pinch + curve * 0.3) * len;
@@ -1979,15 +2011,16 @@
               const cy = rootY + Math.sin(pinch - curve * 0.2) * len * 0.52;
 
               const baseRgb = this.sampleHairColor(nxCenter, nyCenter, 0.14, isSleep, rand());
-              const tipRgb = this.sampleHairColor(nxCenter, nyCenter, 0.84, isSleep, rand());
-              const width = 0.72 + rand() * 0.62;
-              const alpha = 0.48 + rand() * 0.36;
+              const tipRgb = this.sampleHairColor(nxCenter, nyCenter, isGuardHair ? 0.91 : 0.78, isSleep, rand());
+              const width = isGuardHair ? 0.31 + rand() * 0.23 : 0.47 + rand() * 0.42;
+              const alpha = isGuardHair ? 0.23 + rand() * 0.29 : 0.28 + rand() * 0.35;
               this.drawTaperedStrand(ctx, rootX, rootY, ex, ey, cx, cy, baseRgb, tipRgb, width, alpha);
             }
 
             locks.push({
               canvas: off,
               angle,
+              rootR,
               phase: rand() * Math.PI * 2,
               stiffness: 0.8 + rand() * 0.45,
               size,
@@ -2028,7 +2061,7 @@
             let bendAngle = ang + lagDotTangent + Math.sin(s.simTime * swaySpeed + lock.phase) * swayAmp;
 
             // Finger combing / parting / compression near touch point
-            const baseDist = bodyR * (0.79 + s.furFlare * 0.15);
+            const baseDist = bodyR * (lock.rootR + s.furFlare * 0.15);
             const bx = cosA * baseDist;
             const by = sinA * baseDist;
             if (s.touchActive) {
@@ -2041,7 +2074,8 @@
                 } else {
                   radialMul -= inf * 0.26;
                   const away = Math.atan2(by - touchLocalY, bx - touchLocalX);
-                  bendAngle = lerp(bendAngle, away, inf * 0.35);
+                  const turn = away - bendAngle;
+                  bendAngle += Math.atan2(Math.sin(turn), Math.cos(turn)) * inf * 0.35;
                 }
               }
             }
@@ -2052,7 +2086,7 @@
             ctx.save();
             ctx.translate(bx + s.furLagX * 0.28, by + s.furLagY * 0.28);
             ctx.rotate(bendAngle);
-            ctx.drawImage(lock.canvas, -drawW * 0.28, -drawH * 0.5, drawW, drawH);
+            ctx.drawImage(lock.canvas, -drawW * 0.26, -drawH * 0.5, drawW, drawH);
             ctx.restore();
           }
         }
@@ -2099,16 +2133,18 @@
           const tremX = s.screenTremor > 0.02 ? (Math.random() - 0.5) * s.screenTremor * 2.4 : 0;
           const tremY = s.screenTremor > 0.02 ? (Math.random() - 0.5) * s.screenTremor * 2.4 : 0;
 
-          // Ambient outer halo + 3D studio ground-contact glow
-          const haloRadius = bodyR * (1.92 + Math.sin(s.breathPhase) * 0.05 + s.furFlare * 0.25);
-          const haloGrad = ctx.createRadialGradient(s.x - bodyR * 0.1, s.y - bodyR * 0.12, bodyR * 0.4, s.x, s.y, haloRadius);
-          haloGrad.addColorStop(0, s.isSleeping ? PALETTE.haloSleep : 'rgba(232, 102, 206, 0.25)');
-          haloGrad.addColorStop(0.55, s.isSleeping ? 'rgba(95, 70, 190, 0.05)' : 'rgba(200, 80, 192, 0.07)');
-          haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = haloGrad;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, haloRadius, 0, Math.PI * 2);
-          ctx.fill();
+          // The reference coat already carries its awake rim glow.
+          if (!this.portrait?.reference || s.isSleeping) {
+            const haloRadius = bodyR * (1.92 + Math.sin(s.breathPhase) * 0.05 + s.furFlare * 0.25);
+            const haloGrad = ctx.createRadialGradient(s.x - bodyR * 0.1, s.y - bodyR * 0.12, bodyR * 0.4, s.x, s.y, haloRadius);
+            haloGrad.addColorStop(0, s.isSleeping ? PALETTE.haloSleep : 'rgba(232, 102, 206, 0.25)');
+            haloGrad.addColorStop(0.55, s.isSleeping ? 'rgba(95, 70, 190, 0.05)' : 'rgba(200, 80, 192, 0.07)');
+            haloGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = haloGrad;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, haloRadius, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           // Draw creature with soft-body transform & 2.5D multi-layer spring parallax
           ctx.save();
@@ -2119,14 +2155,35 @@
           const spriteRatio = (bodyR / this.furRefR) * (1 + s.furPuffBoost * 0.05);
           const drawSize = this.furSpriteSpan * spriteRatio;
           const eyesClosed = s.expression === 'sleeping' || s.expression === 'happy' || s.expression === 'tickled';
+          const blinkAmt = 1 - Math.abs(1 - s.blinkProgress);
+          const blinkCover = s.expression === 'dizzy' ? 0 : smoothstep(0.35, 0.95, blinkAmt);
+          const furReaction = Math.min(s.tickleHeat + s.furRippleAmp, 1);
           if (this.portrait) {
+            const { atlas, sleep, sleepLids, coatSize, irisSize, reference } = this.portrait;
+            if (reference) ctx.globalAlpha = 0.20 + 0.68 * Math.min(s.petHeat + furReaction, 1);
             this.drawDynamicFurLocks(ctx, s, stage, bodyR);
-            const { atlas, sleep, coatSize } = this.portrait;
+            ctx.globalAlpha = 1;
             const size = drawSize * (1 + s.furFlare * 0.14);
             const coatX = -size * 0.5 + s.furLagX * 0.24 - s.gazeX * 2.5;
             const coatY = -size * 0.5 + s.furLagY * 0.24 - s.gazeY * 2;
             ctx.drawImage(s.isSleeping ? sleep : atlas, 0, 0, coatSize, coatSize,
               coatX, coatY, size, size);
+            if (!reference && sleepLids && (eyesClosed || blinkCover > 0)) {
+              // Closed tiles include a wider feather to cover the full baked socket shading.
+              const coatRadius = size * this.furRefR / this.furSpriteSpan;
+              const tileSize = coatRadius * 0.197 * 2.65 * 1.42;
+              const lidSheet = s.isSleeping ? sleepLids : atlas;
+              const srcX = s.isSleeping ? 0 : coatSize;
+              const srcY = s.isSleeping ? 0 : irisSize;
+              const y = coatY + size * 0.5 - coatRadius * 0.025 - tileSize * 0.5;
+              ctx.globalAlpha = eyesClosed ? 1 : blinkCover;
+              for (const side of [-1, 1]) {
+                const x = coatX + size * 0.5 + side * coatRadius * 0.331 - tileSize * 0.5;
+                const column = side === -1 ? srcX : srcX + irisSize;
+                ctx.drawImage(lidSheet, column, srcY, irisSize, irisSize, x, y, tileSize, tileSize);
+              }
+              ctx.globalAlpha = 1;
+            }
           } else {
             this.proceduralCoat ??= this.bakeProceduralCoat();
             const coat = this.proceduralCoat;
@@ -2141,7 +2198,11 @@
           }
 
           // Layer 3: Real-time swaying & touch-reactive wisps
-          if (this.portrait) ctx.globalAlpha = 0.27 + Math.min(s.tickleHeat + s.furRippleAmp, 1) * 0.25;
+          if (this.portrait) {
+            ctx.globalAlpha = this.portrait.reference
+              ? 0.09 + Math.min(s.petHeat + furReaction, 1) * 0.22
+              : 0.27 + furReaction * 0.25;
+          }
           this.drawLiveReactiveFur(ctx, s, stage, bodyR);
           ctx.globalAlpha = 1;
 
@@ -2149,7 +2210,7 @@
           this.drawMessSpots(ctx, s, bodyR);
           this.drawBlush(ctx, s, bodyR);
 
-          this.drawEyes(ctx, s, stage, bodyR, eyesClosed);
+          this.drawEyes(ctx, s, stage, bodyR, eyesClosed, blinkAmt, blinkCover);
           if (!this.portrait) {
             if (!eyesClosed) {
               const pxMuzzle = s.gazeX * 7.5 + s.furLagX * 0.36;
@@ -2325,14 +2386,31 @@
           ctx.restore();
         }
 
-        drawEyes(ctx, s, stage, bodyR, eyesClosed) {
-          const portrait = this.portrait;
-          const eyeSpacing = bodyR * (portrait ? 0.331 : 0.355);
-          const eyeY = -bodyR * (portrait ? 0.025 : 0.01) + s.gazeY * 5.2;
-          const eyeXShift = s.gazeX * 6.2;
-          const rEye = bodyR * (portrait ? 0.197 : 0.252) * stage.eyeScale;
+        drawPortraitLid(ctx, portrait, side, row, rEye, blinkCover) {
+          if (!portrait?.sleepLids || !row) return;
+          const { atlas, coatSize, irisSize } = portrait;
+          const size = rEye * 2.65;
+          const srcX = coatSize + (side === -1 ? 0 : irisSize);
+          ctx.globalAlpha = 1 - blinkCover;
+          ctx.drawImage(atlas, srcX, row * irisSize, irisSize, irisSize,
+            -size * 0.5, -size * 0.5, size, size);
+          ctx.globalAlpha = 1;
+        }
 
-          const blinkAmt = s.blinkProgress <= 1 ? s.blinkProgress : 2 - s.blinkProgress;
+        drawEyes(ctx, s, stage, bodyR, eyesClosed, blinkAmt, blinkCover) {
+          const portrait = this.portrait;
+          const reference = portrait?.reference;
+          const referenceRadius = bodyR * (1 + s.furPuffBoost * 0.05) * (1 + s.furFlare * 0.14);
+          const eyeSpacing = reference ? referenceRadius * reference.spacing : bodyR * (portrait ? 0.331 : 0.355);
+          const eyeY = reference ? referenceRadius * reference.y + s.furLagY * 0.24 + s.gazeY * 0.6
+            : -bodyR * (portrait ? 0.025 : 0.01) + s.gazeY * 5.2;
+          const eyeXShift = reference ? s.furLagX * 0.24 + s.gazeX * 1.5 : s.gazeX * 6.2;
+          const rEye = reference ? referenceRadius * reference.radius : bodyR * (portrait ? 0.197 : 0.252) * stage.eyeScale;
+
+          const hasBlenderLids = Boolean(portrait?.sleepLids);
+          const lidRow = s.expression === 'sleepy' ? 2 : s.expression === 'pout' ? 3 : 0;
+          const useReferenceEye = reference && s.expression !== 'dizzy' && s.expression !== 'startled' && s.expression !== 'eating';
+          if (hasBlenderLids && !eyesClosed && blinkCover === 1) return;
 
           for (const side of [-1, 1]) {
             // Subtle 3D perspective compression on far eye when turning head
@@ -2344,7 +2422,7 @@
             ctx.translate(ex, ey);
 
             // Deep plush fur eye-socket shadow recess (nests the 3D eyeball deeply in fur)
-            if (!eyesClosed) {
+            if (!eyesClosed && !useReferenceEye) {
               const sock = ctx.createRadialGradient(0, rEye * 0.06, rEye * 0.78, 0, rEye * 0.06, rEye * 1.28);
               sock.addColorStop(0, portrait ? 'rgba(28, 3, 38, 0.66)' : 'rgba(28, 3, 38, 0.88)');
               sock.addColorStop(0.62, portrait ? 'rgba(54, 10, 66, 0.26)' : 'rgba(54, 10, 66, 0.44)');
@@ -2406,6 +2484,23 @@
             const startledBoost = s.expression === 'startled' ? 1.09 : s.expression === 'hungry' ? 1.05 : 1.0;
             const erx = rEye * startledBoost * perspX;
             const ery = rEye * startledBoost * openScaleY;
+
+            if (useReferenceEye) {
+              const { atlas, coatSize, irisSize } = portrait;
+              const width = erx * reference.tileSpan;
+              const height = ery * reference.tileSpan;
+              ctx.globalAlpha = 1 - blinkCover;
+              ctx.drawImage(atlas, coatSize + 2 * irisSize, side === -1 ? 0 : irisSize, irisSize, irisSize,
+                -width * 0.5, -height * 0.5, width, height);
+              if (s.expression === 'affection') {
+                ctx.fillStyle = '#ffffff';
+                this.drawHeartPath(ctx, erx * (side === -1 ? -0.12 : -0.48), -ery * 0.41, erx * 0.34);
+                ctx.fill();
+              }
+              this.drawPortraitLid(ctx, portrait, side, lidRow, rEye, blinkCover);
+              ctx.restore();
+              continue;
+            }
 
             ctx.save();
             ctx.beginPath();
@@ -2510,7 +2605,7 @@
             ctx.fill();
 
             // Procedural eyelid droop for sleepy / eating expressions
-            if (s.expression === 'sleepy') {
+            if (s.expression === 'sleepy' && !hasBlenderLids) {
               const lidG = ctx.createLinearGradient(0, -ery, 0, ery * 0.2);
               lidG.addColorStop(0, '#c044a8');
               lidG.addColorStop(1, '#e878cc');
@@ -2539,6 +2634,8 @@
             ctx.beginPath();
             ctx.ellipse(0, 0, erx, ery, 0, Math.PI * 1.04, Math.PI * 1.96);
             ctx.stroke();
+
+            this.drawPortraitLid(ctx, portrait, side, lidRow, rEye, blinkCover);
 
             ctx.restore();
           }
@@ -3044,6 +3141,15 @@
         },
         get stage() {
           return sim.getStageSpec();
+        },
+        get portraitReady() {
+          return Boolean(renderer.portrait);
+        },
+        get referenceReady() {
+          return Boolean(renderer.portrait?.reference);
+        },
+        get hasBlenderLids() {
+          return Boolean(renderer.portrait?.sleepLids);
         },
         feed: () => sim.triggerFeed(),
         praise: () => sim.triggerPraise(),
