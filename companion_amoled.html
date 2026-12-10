@@ -501,7 +501,7 @@
           return buf;
         }
 
-        ensureContext() {
+        unlock() {
           if (this.muted) return null;
           if (!this.ctx) {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -511,6 +511,11 @@
           if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
           }
+          return this.ctx.state === 'running' ? this.ctx : null;
+        }
+
+        ensureContext() {
+          if (this.muted || !this.ctx || this.ctx.state !== 'running') return null;
           return this.ctx;
         }
 
@@ -1112,6 +1117,7 @@
           blinkProgress: 0, // 0 = open, 1 = closed
           blinkKind: 'single', // 'single' | 'double' | 'slow'
           blinkQueue: 0,
+          pendingBlinkKind: null,
           eyeUpperL: 0,
           eyeUpperR: 0,
           eyeLowerL: 0,
@@ -1185,6 +1191,10 @@
           touchX: CENTER,
           touchY: CENTER,
           touchSpeed: 0,
+          hoverActive: false,
+          hoverTimer: 0,
+          hoverX: CENTER,
+          hoverY: CENTER,
           furPuffBoost: 0,
           furLagX: 0,
           furLagY: 0,
@@ -1490,10 +1500,13 @@
 
         queueBlink(kind = 'single') {
           const s = this.state;
-          s.blinkKind = kind;
-          if (kind === 'double') {
-            s.blinkQueue = 1;
+          if (s.blinkProgress > 0) {
+            s.pendingBlinkKind = kind;
+            return;
           }
+          s.blinkKind = kind;
+          s.blinkQueue = kind === 'double' ? 1 : 0;
+          s.pendingBlinkKind = null;
           if (s.blinkTimer > 0.04) {
             s.blinkTimer = 0.01;
           }
@@ -2242,10 +2255,10 @@
           }
         }
 
-        releaseHold() {
+        releaseHold(cancelled = false) {
           const s = this.state;
           if (!s.holdActive) return;
-          const wasWarm = !s.holdPopped && s.holdDuration >= 0.3 && s.holdDuration < 1.35 && !s.isSleeping;
+          const wasWarm = !cancelled && !s.holdPopped && s.holdDuration >= 0.3 && s.holdDuration < 1.35 && !s.isSleeping;
           if (wasWarm) {
             s.affection = clamp(s.affection + 2.5, 0, 100);
             s.happiness = clamp(s.happiness + 2.0, 0, 100);
@@ -2611,6 +2624,10 @@
           s.swirlHeat = Math.max(0, s.swirlHeat - dt * 0.65);
           s.ruffleAmp = Math.max(0, s.ruffleAmp - dt * 0.42);
           s.microShiverTimer = Math.max(0, s.microShiverTimer - dt);
+          if (s.hoverTimer > 0) {
+            s.hoverTimer = Math.max(0, s.hoverTimer - dt);
+            if (s.hoverTimer <= 0) s.hoverActive = false;
+          }
 
           // Delayed mini shake-out after directional fur flick
           if (s.flickMiniShakeTimer > 0) {
@@ -2711,7 +2728,7 @@
           s.wanderTimer -= dt;
           if (s.wanderTimer <= 0) {
             s.wanderTimer = 2.6 + Math.random() * 3.0;
-            if (!s.isSleeping && !s.touchActive && !s.idleAnim && s.foods.length === 0 && s.toys.length === 0) {
+            if (!s.isSleeping && !s.touchActive && !s.hoverActive && !s.idleAnim && s.foods.length === 0 && s.toys.length === 0) {
               const ang = Math.random() * Math.PI * 2;
               const rad = Math.random() * 34;
               s.wanderOffsetX = Math.cos(ang) * rad;
@@ -2752,6 +2769,10 @@
             poiX = s.touchX;
             poiY = s.touchY;
             leanStrength = 0.22;
+          } else if (s.hoverActive) {
+            poiX = s.hoverX;
+            poiY = s.hoverY;
+            leanStrength = 0.14;
           }
 
           const targetHomeX = s.isSleeping ? CENTER : CENTER + clamp((poiX - CENTER) * leanStrength, -76, 76);
@@ -2832,7 +2853,7 @@
           s.furRipplePhase += dt * 18;
 
           // Micro-saccades for lifelike scanning eyes
-          const hasFocusTarget = s.foods.length > 0 || s.toys.length > 0 || s.touchActive || s.glassTapTimer > 0 || (idleOut.active && idleOut.forceGazeX !== null);
+          const hasFocusTarget = s.foods.length > 0 || s.toys.length > 0 || s.touchActive || s.hoverActive || s.glassTapTimer > 0 || (idleOut.active && idleOut.forceGazeX !== null);
           s.saccadeTimer -= dt;
           if (s.saccadeTimer <= 0) {
             s.saccadeTimer = 0.48 + Math.random() * 1.45;
@@ -2882,6 +2903,12 @@
               s.blinkProgress = 0;
               if (s.blinkQueue > 0) {
                 s.blinkQueue -= 1;
+                s.blinkTimer = 0.08;
+              } else if (s.pendingBlinkKind) {
+                const nextKind = s.pendingBlinkKind;
+                s.pendingBlinkKind = null;
+                s.blinkKind = nextKind;
+                s.blinkQueue = nextKind === 'double' ? 1 : 0;
                 s.blinkTimer = 0.08;
               } else {
                 s.blinkKind = 'single';
@@ -3727,16 +3754,21 @@
             const coatY = -size * 0.5 + s.furLagY * 0.24 - s.gazeY * 2;
             ctx.drawImage(s.isSleeping ? sleep : atlas, 0, 0, coatSize, coatSize,
               coatX, coatY, size, size);
-            if (!reference && sleepLids && (eyesClosed || blinkCover > 0)) {
-              // Closed tiles include a wider feather to cover the full baked socket shading.
+            if (!reference && sleepLids) {
+              // Closed tiles include a wider feather to cover the full baked socket shading per eye.
               const coatRadius = size * this.furRefR / this.furSpriteSpan;
               const tileSize = coatRadius * 0.197 * 2.65 * 1.42;
               const lidSheet = s.isSleeping ? sleepLids : atlas;
               const srcX = s.isSleeping ? 0 : coatSize;
               const srcY = s.isSleeping ? 0 : irisSize;
               const y = coatY + size * 0.5 - coatRadius * 0.025 - tileSize * 0.5;
-              ctx.globalAlpha = eyesClosed ? 1 : blinkCover;
               for (const side of [-1, 1]) {
+                const upperTarget = side === -1 ? s.eyeUpperL : s.eyeUpperR;
+                const effUpper = clamp(Math.max(upperTarget, blinkCover), -0.18, 1);
+                const eyeFullClose = s.expression === 'dizzy' ? 0 : smoothstep(0.90, 0.99, effUpper);
+                const alpha = eyesClosed ? 1 : Math.max(blinkCover, eyeFullClose);
+                if (alpha <= 0.01) continue;
+                ctx.globalAlpha = alpha;
                 const x = coatX + size * 0.5 + side * coatRadius * 0.331 - tileSize * 0.5;
                 const column = side === -1 ? srcX : srcX + irisSize;
                 ctx.drawImage(lidSheet, column, srcY, irisSize, irisSize, x, y, tileSize, tileSize);
@@ -4169,7 +4201,7 @@
             const fullClose = s.expression === 'dizzy' ? 0 : Math.max(eyesClosed ? 1 : 0, smoothstep(0.90, 0.99, effectiveUpper));
 
             // Deep plush fur eye-socket shadow recess (for non-reference fallback modes)
-            if (!eyesClosed && !useReferenceSocket) {
+            if (!eyesClosed && fullClose < 0.96 && !useReferenceSocket) {
               const sock = ctx.createRadialGradient(0, rEye * 0.06, rEye * 0.78, 0, rEye * 0.06, rEye * 1.28);
               sock.addColorStop(0, portrait ? 'rgba(28, 3, 38, 0.66)' : 'rgba(28, 3, 38, 0.88)');
               sock.addColorStop(0.62, portrait ? 'rgba(54, 10, 66, 0.26)' : 'rgba(54, 10, 66, 0.44)');
@@ -4676,8 +4708,10 @@
           canvas.addEventListener('pointerdown', (e) => this.onDown(e));
           canvas.addEventListener('pointermove', (e) => this.onMove(e));
           canvas.addEventListener('pointerup', (e) => this.onUp(e));
-          canvas.addEventListener('pointercancel', (e) => this.onUp(e));
+          canvas.addEventListener('pointercancel', (e) => this.onCancel(e));
           canvas.addEventListener('pointerleave', () => {
+            this.sim.state.hoverActive = false;
+            this.sim.state.hoverTimer = 0;
             if (this.activePointerId === null) {
               this.sim.state.touchActive = false;
             }
@@ -4708,6 +4742,8 @@
 
         onDown(e) {
           this.onFirstInteract();
+          this.sim.audio.unlock();
+          if (this.activePointerId !== null) return;
           const pt = this.toLogical(e);
           const distCenter = hypot(pt.x - CENTER, pt.y - CENTER);
           if (distCenter > DISPLAY_RADIUS) return;
@@ -4743,18 +4779,26 @@
           s.touchActive = true;
           s.touchX = pt.x;
           s.touchY = pt.y;
+          s.hoverActive = false;
+          s.hoverTimer = 0;
         }
 
         onMove(e) {
           const pt = this.toLogical(e);
           const s = this.sim.state;
 
-          // Hover eye tracking on desktop mouse
+          // Transient desktop hover eye tracking (decays when cursor rests so idle animations stay enabled)
           if (this.activePointerId === null) {
             if (hypot(pt.x - CENTER, pt.y - CENTER) <= DISPLAY_RADIUS) {
-              s.touchActive = true;
-              s.touchX = pt.x;
-              s.touchY = pt.y;
+              if (!s.hoverActive || hypot(pt.x - s.hoverX, pt.y - s.hoverY) > 1.0) {
+                s.hoverActive = true;
+                s.hoverX = pt.x;
+                s.hoverY = pt.y;
+                s.hoverTimer = 1.6;
+              }
+            } else {
+              s.hoverActive = false;
+              s.hoverTimer = 0;
             }
             return;
           }
@@ -4858,7 +4902,7 @@
           const avgSpeed = netDisp / Math.max(0.03, elapsed / 1000);
           const flickSpeed = Math.max(avgSpeed, this.peakSpeed);
 
-          if (this.holdTriggered) {
+          if (this.holdTriggered || s.holdActive) {
             this.sim.releaseHold();
           } else if (
             !this.edgeToySpawned &&
@@ -4881,7 +4925,24 @@
           this.activePointerId = null;
           this.holdTriggered = false;
           this.startedOnBody = false;
+          this.startedNearEdge = false;
+          this.crossedBody = false;
+          this.edgeToySpawned = false;
           s.touchActive = false;
+        }
+
+        onCancel(e) {
+          if (e.pointerId !== this.activePointerId) return;
+          if (this.holdTriggered || this.sim.state.holdActive) {
+            this.sim.releaseHold(true);
+          }
+          this.activePointerId = null;
+          this.holdTriggered = false;
+          this.startedOnBody = false;
+          this.startedNearEdge = false;
+          this.crossedBody = false;
+          this.edgeToySpawned = false;
+          this.sim.state.touchActive = false;
         }
       }
 
@@ -4921,47 +4982,55 @@
       syncMenuButtons();
 
       btnMenuToggle.addEventListener('click', () => {
+        audio.unlock();
         const isOpen = topMenu.getAttribute('data-open') === 'true';
         topMenu.setAttribute('data-open', String(!isOpen));
         btnMenuToggle.setAttribute('aria-expanded', String(!isOpen));
       });
 
       btnFeed.addEventListener('click', () => {
+        audio.unlock();
         dismissHint();
         sim.triggerFeed();
         syncMenuButtons();
       });
 
       btnPraise.addEventListener('click', () => {
+        audio.unlock();
         dismissHint();
         sim.triggerPraise();
         syncMenuButtons();
       });
 
       btnGroom.addEventListener('click', () => {
+        audio.unlock();
         dismissHint();
         sim.triggerGroom();
         syncMenuButtons();
       });
 
       btnSleep.addEventListener('click', () => {
+        audio.unlock();
         dismissHint();
         sim.toggleSleep();
         syncMenuButtons();
       });
 
       btnStats.addEventListener('click', () => {
+        audio.unlock();
         sim.state.showStatsHud = !sim.state.showStatsHud;
         sim.save();
         syncMenuButtons();
       });
 
       btnFastForward.addEventListener('click', () => {
+        audio.unlock();
         sim.fastForward(2);
         syncMenuButtons();
       });
 
       btnIdle.addEventListener('click', () => {
+        audio.unlock();
         dismissHint();
         sim.triggerIdleAnimation();
         syncMenuButtons();
@@ -4970,6 +5039,7 @@
       btnMute.addEventListener('click', () => {
         sim.state.muted = !sim.state.muted;
         audio.setMuted(sim.state.muted);
+        if (!sim.state.muted) audio.unlock();
         sim.save();
         syncMenuButtons();
       });
@@ -5025,6 +5095,10 @@
         get idleList() {
           return IDLE_ANIMS;
         },
+        get audioState() {
+          return audio.ctx ? audio.ctx.state : 'uninitialized';
+        },
+        queueBlink: (kind) => sim.queueBlink(kind),
         feed: () => sim.triggerFeed(),
         praise: () => sim.triggerPraise(),
         groom: () => sim.triggerGroom(),
