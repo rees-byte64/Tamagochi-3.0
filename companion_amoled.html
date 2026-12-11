@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#050507" />
   <title>Puffball — 466×466 Circular AMOLED Companion</title>
-  <link rel="preload" as="image" href="assets/fluff/fluff-game.webp">
+  <link rel="preload" as="image" href="assets/fluff/fluff-reference.webp">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23000000' stroke='%23f45db8' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23ff6ec7'/%3E%3Ccircle cx='26' cy='30' r='3.2' fill='%23ffffff'/%3E%3Ccircle cx='38' cy='30' r='3.2' fill='%23ffffff'/%3E%3Ccircle cx='26.5' cy='30' r='1.8' fill='%2316071c'/%3E%3Ccircle cx='38.5' cy='30' r='1.8' fill='%2316071c'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -484,7 +484,15 @@
           this.purrTarget = 0;
           this.lastGiggleAt = 0;
           this.lastGrumbleAt = 0;
+          this.lastAmbientAudioAt = 0;
           this.noiseBuffer = null;
+        }
+
+        canPlayAmbient(minGapMs = 1800) {
+          const nowMs = performance.now();
+          if (nowMs - this.lastAmbientAudioAt < minGapMs) return false;
+          this.lastAmbientAudioAt = nowMs;
+          return true;
         }
 
         getNoiseBuffer(ctx) {
@@ -585,9 +593,10 @@
           }
         }
 
-        playBoop(pitchMul = 1.0) {
+        playBoop(pitchMul = 1.0, vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -596,7 +605,7 @@
           osc.frequency.exponentialRampToValueAtTime(620 * pitchMul, now + 0.07);
           osc.frequency.exponentialRampToValueAtTime(430 * pitchMul, now + 0.15);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.11 * v), now + 0.015);
           gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -714,9 +723,10 @@
           });
         }
 
-        playToyBounce(speedRatio = 0.6) {
+        playToyBounce(speedRatio = 0.6, vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -725,7 +735,7 @@
           osc.frequency.setValueAtTime(f, now);
           osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.08);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.05 * clamp(speedRatio, 0.25, 1), now + 0.01);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.05 * clamp(speedRatio, 0.25, 1) * v), now + 0.01);
           gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -733,9 +743,10 @@
           osc.stop(now + 0.1);
         }
 
-        playSassyTrill() {
+        playSassyTrill(vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -744,7 +755,7 @@
           osc.frequency.exponentialRampToValueAtTime(560, now + 0.08);
           osc.frequency.exponentialRampToValueAtTime(460, now + 0.16);
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(0.075, now + 0.02);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.075 * v), now + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -812,9 +823,10 @@
           osc.stop(now + 0.13);
         }
 
-        playCuriousChirp() {
+        playCuriousChirp(vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           [
             { t: 0, f0: 540, f1: 780 },
@@ -826,7 +838,7 @@
             osc.frequency.setValueAtTime(n.f0, now + n.t);
             osc.frequency.exponentialRampToValueAtTime(n.f1, now + n.t + 0.055);
             gain.gain.setValueAtTime(0.001, now + n.t);
-            gain.gain.linearRampToValueAtTime(0.065, now + n.t + 0.012);
+            gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.065 * v), now + n.t + 0.012);
             gain.gain.exponentialRampToValueAtTime(0.0008, now + n.t + 0.062);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -835,9 +847,10 @@
           });
         }
 
-        playPounceWhoosh() {
+        playPounceWhoosh(vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           const src = ctx.createBufferSource();
           src.buffer = this.getNoiseBuffer(ctx);
@@ -849,7 +862,7 @@
 
           const nGain = ctx.createGain();
           nGain.gain.setValueAtTime(0.001, now);
-          nGain.gain.linearRampToValueAtTime(0.07, now + 0.02);
+          nGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.07 * v), now + 0.02);
           nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
 
           src.connect(filter);
@@ -864,7 +877,7 @@
           osc.frequency.setValueAtTime(360, now);
           osc.frequency.exponentialRampToValueAtTime(190, now + 0.18);
           oGain.gain.setValueAtTime(0.001, now);
-          oGain.gain.linearRampToValueAtTime(0.075, now + 0.015);
+          oGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.075 * v), now + 0.015);
           oGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
           osc.connect(oGain);
           oGain.connect(ctx.destination);
@@ -872,9 +885,10 @@
           osc.stop(now + 0.19);
         }
 
-        playFurShake() {
+        playFurShake(vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           const buf = this.getNoiseBuffer(ctx);
           for (let i = 0; i < 5; i++) {
@@ -887,18 +901,20 @@
             filter.Q.value = 1.8;
             const gain = ctx.createGain();
             gain.gain.setValueAtTime(0.001, t);
-            gain.gain.linearRampToValueAtTime(0.055, t + 0.015);
+            gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.055 * v), t + 0.015);
             gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.085);
             src.connect(filter);
             filter.connect(gain);
             gain.connect(ctx.destination);
-            src.start(t, (i * 0.09) % 0.4, 0.095);
+            src.start(t, (i * 0.09) % 0.4);
+            src.stop(t + 0.095);
           }
         }
 
-        playSoftSigh(warm = false) {
+        playSoftSigh(warm = false, vol = 1.0) {
           const ctx = this.ensureContext();
           if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
           const now = ctx.currentTime;
           const src = ctx.createBufferSource();
           src.buffer = this.getNoiseBuffer(ctx);
@@ -909,12 +925,13 @@
           filter.Q.value = 1.4;
           const nGain = ctx.createGain();
           nGain.gain.setValueAtTime(0.001, now);
-          nGain.gain.linearRampToValueAtTime(0.032, now + 0.05);
+          nGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.032 * v), now + 0.05);
           nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
           src.connect(filter);
           filter.connect(nGain);
           nGain.connect(ctx.destination);
-          src.start(now, 0, 0.38);
+          src.start(now);
+          src.stop(now + 0.38);
 
           const osc = ctx.createOscillator();
           const oGain = ctx.createGain();
@@ -922,12 +939,293 @@
           osc.frequency.setValueAtTime(warm ? 440 : 340, now);
           osc.frequency.exponentialRampToValueAtTime(warm ? 370 : 245, now + 0.35);
           oGain.gain.setValueAtTime(0.001, now);
-          oGain.gain.linearRampToValueAtTime(0.045, now + 0.04);
+          oGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.045 * v), now + 0.04);
           oGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
           osc.connect(oGain);
           oGain.connect(ctx.destination);
           osc.start(now);
           osc.stop(now + 0.37);
+        }
+
+        playSniffle(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const src = ctx.createBufferSource();
+          src.buffer = this.getNoiseBuffer(ctx);
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1800, now);
+          filter.frequency.exponentialRampToValueAtTime(2400, now + 0.085);
+          filter.Q.value = 2.2;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.04 * v), now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.09);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+          src.stop(now + 0.095);
+        }
+
+        playTinySneeze(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const oGain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(680, now);
+          osc.frequency.exponentialRampToValueAtTime(960, now + 0.045);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.15);
+          oGain.gain.setValueAtTime(0.001, now);
+          oGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.08 * v), now + 0.015);
+          oGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.15);
+          osc.connect(oGain);
+          oGain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+
+          const src = ctx.createBufferSource();
+          src.buffer = this.getNoiseBuffer(ctx);
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(2200, now + 0.015);
+          filter.frequency.exponentialRampToValueAtTime(900, now + 0.145);
+          filter.Q.value = 1.6;
+          const nGain = ctx.createGain();
+          nGain.gain.setValueAtTime(0.001, now + 0.015);
+          nGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.065 * v), now + 0.035);
+          nGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.145);
+          src.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(ctx.destination);
+          src.start(now + 0.015);
+          src.stop(now + 0.155);
+        }
+
+        playStretchCoo(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const g2 = ctx.createGain();
+          const gain = ctx.createGain();
+
+          osc1.type = 'triangle';
+          osc2.type = 'sine';
+          osc1.frequency.setValueAtTime(310, now);
+          osc1.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+          osc1.frequency.exponentialRampToValueAtTime(440, now + 0.36);
+          osc2.frequency.setValueAtTime(310, now);
+          osc2.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+          osc2.frequency.exponentialRampToValueAtTime(440, now + 0.36);
+
+          g2.gain.value = 0.55;
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.06 * v), now + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.36);
+
+          osc1.connect(gain);
+          osc2.connect(g2);
+          g2.connect(gain);
+          gain.connect(ctx.destination);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 0.37);
+          osc2.stop(now + 0.37);
+        }
+
+        playBubbleBlow(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.16);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.055 * v), now + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.165);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.175);
+        }
+
+        playBubblePop(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(920, now);
+          osc.frequency.exponentialRampToValueAtTime(1480, now + 0.045);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.075 * v), now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.052);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+
+          const sp = ctx.createOscillator();
+          const spGain = ctx.createGain();
+          sp.type = 'sine';
+          sp.frequency.setValueAtTime(1860, now + 0.01);
+          spGain.gain.setValueAtTime(0.001, now + 0.01);
+          spGain.gain.linearRampToValueAtTime(Math.max(0.001, 0.028 * v), now + 0.02);
+          spGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.08);
+          sp.connect(spGain);
+          spGain.connect(ctx.destination);
+          sp.start(now + 0.01);
+          sp.stop(now + 0.085);
+        }
+
+        playSoftHumNote(freq = 523.25, vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = Math.max(800, freq * 2.4);
+
+          const osc1 = ctx.createOscillator();
+          osc1.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+
+          const osc2 = ctx.createOscillator();
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 2, now);
+          const g2 = ctx.createGain();
+          g2.gain.value = 0.22;
+
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.055 * v), now + 0.032);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+
+          osc1.connect(filter);
+          osc2.connect(g2);
+          g2.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + 0.25);
+          osc2.stop(now + 0.25);
+        }
+
+        playHiccupSqueak(pitchMul = 1.0, vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(480 * pitchMul, now);
+          osc.frequency.exponentialRampToValueAtTime(860 * pitchMul, now + 0.068);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.07 * v), now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.072);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        }
+
+        playTummyRumble(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const gain = ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(105, now);
+          osc.frequency.exponentialRampToValueAtTime(78, now + 0.34);
+
+          filter.type = 'bandpass';
+          filter.frequency.value = 185;
+          filter.Q.value = 2.0;
+
+          lfo.type = 'sine';
+          lfo.frequency.value = 14;
+          lfoGain.gain.value = 0.012 * v;
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.045 * v), now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.34);
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(gain.gain);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now);
+          lfo.start(now);
+          osc.stop(now + 0.35);
+          lfo.stop(now + 0.35);
+        }
+
+        playDreamMurmur(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(410, now);
+          osc.frequency.exponentialRampToValueAtTime(360, now + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(330, now + 0.32);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.042 * v), now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.32);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.33);
+        }
+
+        playWelcomeChirp(vol = 1.0) {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const v = clamp(vol, 0, 1.2);
+          const now = ctx.currentTime;
+          [
+            { t: 0, f0: 560, f1: 820 },
+            { t: 0.075, f0: 680, f1: 1040 },
+          ].forEach((n) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(n.f0, now + n.t);
+            osc.frequency.exponentialRampToValueAtTime(n.f1, now + n.t + 0.065);
+            gain.gain.setValueAtTime(0.001, now + n.t);
+            gain.gain.linearRampToValueAtTime(Math.max(0.001, 0.075 * v), now + n.t + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + n.t + 0.085);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + n.t);
+            osc.stop(now + n.t + 0.095);
+          });
         }
 
         playGlassTap(suspicious = false) {
@@ -982,7 +1280,8 @@
           src.connect(filter);
           filter.connect(nGain);
           nGain.connect(ctx.destination);
-          src.start(now + 0.03, 0, 0.12);
+          src.start(now + 0.03);
+          src.stop(now + 0.15);
         }
 
         playFurFlick() {
@@ -1003,7 +1302,8 @@
           src.connect(filter);
           filter.connect(nGain);
           nGain.connect(ctx.destination);
-          src.start(now, 0, 0.14);
+          src.start(now);
+          src.stop(now + 0.14);
 
           const osc = ctx.createOscillator();
           const oGain = ctx.createGain();
@@ -1052,7 +1352,36 @@
       /* =====================================================================
        * 3. SIMULATION STATE & ENGINE (Pure Math, LVGL / C++ Port Friendly)
        * ===================================================================== */
-      const IDLE_ANIMS = Object.freeze(['sideEye', 'moteStalk', 'fluffShake', 'microNap', 'zoomieLap']);
+      const IDLE_ANIMS = Object.freeze([
+        'tinySneeze',
+        'bigStretch',
+        'glassPress',
+        'mochiLoaf',
+        'bubbleDream',
+        'happyHum',
+        'rimPeek',
+        'hiccupFit',
+        'sideEye',
+        'moteStalk',
+        'fluffShake',
+        'microNap',
+        'zoomieLap',
+      ]);
+
+      const SLEEP_DREAMS = Object.freeze([
+        'dreamBubble',
+        'dreamTwitch',
+        'cozySnuggle',
+        'sleepyMurmur',
+      ]);
+
+      const IDLE_CHAINS = Object.freeze({
+        bigStretch: 'mochiLoaf',
+        rimPeek: 'glassPress',
+        hiccupFit: 'tinySneeze',
+        moteStalk: 'fluffShake',
+        happyHum: 'bubbleDream',
+      });
 
       function createInitialState() {
         return {
@@ -1127,6 +1456,29 @@
           eyeWinceSide: 0,
           eyeWinceTimer: 0,
 
+          // Layer 1 organic micro-life & presence awareness
+          sighCooldown: 16,
+          sighTimer: 0,
+          sighDuration: 1.65,
+          sighExhalePlayed: false,
+          posturePhase: 0,
+          curiousTilt: 0,
+          curiousTiltTarget: 0,
+          curiousTiltTimer: 0,
+          gazeMode: 'wander',
+          gazeHoldTimer: 1.4,
+          gazeFocusX: 0,
+          gazeFocusY: 0,
+          pupilMicroPhase: 0,
+          microCueKind: 'none',
+          microCueTimer: 0,
+          microCueCooldown: 10.5,
+          lastInteractTime: 0,
+          welcomeTimer: 0,
+          welcomeCooldown: 0,
+          neglectCueCooldown: 30,
+          hiddenSinceWallMs: 0,
+
           // Gesture reactivity
           petHeat: 0,
           tickleHeat: 0,
@@ -1172,6 +1524,31 @@
           lastIdleAnim: null,
           idleCycleIndex: 0,
           idleDir: 1,
+          idleHistory: [],
+          pendingIdleChain: null,
+          idleManualPreview: false,
+          idleZoom: 1.0,
+          idleRimAllowance: 0,
+          idlePurrLevel: 0,
+          idleStepFlags: {},
+          idleBubble: {
+            active: false,
+            x: CENTER,
+            y: CENTER,
+            vx: 0,
+            vy: 0,
+            r: 4,
+            targetR: 18,
+            alpha: 0,
+            wobblePhase: 0,
+            popped: false,
+            popByUser: false,
+          },
+          glassFog: { alpha: 0, x: CENTER, y: CENTER + 16, r: 34 },
+          humBeatIndex: 0,
+          hiccupCount: 0,
+          playAlongReactTimer: 0,
+          playAlongReactKind: 'none',
           moteActive: false,
           moteX: CENTER,
           moteY: CENTER,
@@ -1185,6 +1562,27 @@
           napJolted: false,
           shakeBursted: false,
           sideEyeBlinked: false,
+
+          // Sleep dream engine
+          sleepDream: null,
+          sleepDreamTime: 0,
+          sleepDreamDuration: 0,
+          sleepDreamCooldown: 11.0,
+          sleepDreamCycleIndex: 0,
+          sleepDreamManualPreview: false,
+          sleepCurlDir: 1,
+          sleepDreamFlags: {},
+          dreamBubble: {
+            active: false,
+            x: CENTER + 68,
+            y: CENTER - 82,
+            vx: 0,
+            vy: -4,
+            r: 24,
+            alpha: 0,
+            icon: 'starberry',
+            wobblePhase: 0,
+          },
 
           // Local fur touch deformation & secondary spring physics
           touchActive: false,
@@ -1436,7 +1834,9 @@
                   ? ['#ffd27d', '#ff9ce3']
                   : type === 'fluff'
                     ? ['#ffb8ea', '#e2b8ff', '#ff8fd6']
-                    : ['#ffffff', '#ff9ce3', '#b892ff', '#ffd27d'];
+                    : type === 'note'
+                      ? ['#ff9ce3', '#ffd27d', '#b892ff']
+                      : ['#ffffff', '#ff9ce3', '#b892ff', '#ffd27d'];
           this.state.particles.push({
             x,
             y,
@@ -1451,9 +1851,18 @@
                   ? 11 + Math.random() * 5
                   : type === 'fluff'
                     ? 6 + Math.random() * 5
-                    : 3.5 + Math.random() * 4.5,
+                    : type === 'note'
+                      ? 8.5 + Math.random() * 3.5
+                      : 3.5 + Math.random() * 4.5,
             life: 0,
-            maxLife: type === 'zzz' ? 2.1 : type === 'fluff' ? 1.15 + Math.random() * 0.45 : 0.85 + Math.random() * 0.65,
+            maxLife:
+              type === 'zzz'
+                ? 2.1
+                : type === 'fluff'
+                  ? 1.15 + Math.random() * 0.45
+                  : type === 'note'
+                    ? 1.35 + Math.random() * 0.45
+                    : 0.85 + Math.random() * 0.65,
             rot: (Math.random() - 0.5) * 0.9,
           });
         }
@@ -1512,15 +1921,48 @@
           }
         }
 
+        sampleBreathWave(phase) {
+          const raw = Math.sin(phase) + 0.22 * Math.sin(2 * phase - 0.5) - 0.06 * Math.sin(3 * phase);
+          return clamp(raw / 1.18, -1, 1);
+        }
+
+        recordInteraction() {
+          const s = this.state;
+          s.lastInteractTime = s.simTime;
+          s.pendingIdleChain = null;
+          s.welcomeTimer = 0;
+        }
+
+        getStagePersonality() {
+          const stage = this.state.growthStage;
+          if (stage === 0) {
+            return {
+              tempoMul: 0.88,
+              favored: ['tinySneeze', 'hiccupFit', 'rimPeek', 'bubbleDream', 'zoomieLap'],
+            };
+          }
+          if (stage === 1) {
+            return {
+              tempoMul: 1.0,
+              favored: ['moteStalk', 'glassPress', 'happyHum', 'bubbleDream', 'zoomieLap', 'sideEye'],
+            };
+          }
+          return {
+            tempoMul: 1.15,
+            favored: ['mochiLoaf', 'bigStretch', 'glassPress', 'fluffShake', 'microNap'],
+          };
+        }
+
         classifyTouchZone(x, y) {
           const s = this.state;
           const bodyR = this.getStageSpec().baseRadius;
+          const zoom = Math.max(0.5, s.idleZoom || 1.0);
           const dx = x - s.x;
           const dy = y - s.y;
           const cosT = Math.cos(-s.tilt);
           const sinT = Math.sin(-s.tilt);
-          const lx = (dx * cosT - dy * sinT) / Math.max(0.5, s.scaleX);
-          const ly = (dx * sinT + dy * cosT) / Math.max(0.5, s.scaleY);
+          const lx = (dx * cosT - dy * sinT) / Math.max(0.5, s.scaleX * zoom);
+          const ly = (dx * sinT + dy * cosT) / Math.max(0.5, s.scaleY * zoom);
 
           const eyeSpacing = bodyR * 0.35;
           const eyeY = -bodyR * 0.035;
@@ -1537,22 +1979,57 @@
 
         cancelIdleAnimation() {
           const s = this.state;
-          if (s.idleAnim !== null || s.moteActive) {
+          if (s.idleAnim !== null || s.moteActive || s.idleBubble.active) {
             s.idleAnim = null;
             s.idlePhaseTime = 0;
             s.idleDuration = 0;
+            s.idleManualPreview = false;
+            s.idlePurrLevel = 0;
+            s.idleStepFlags = {};
+            s.humBeatIndex = 0;
+            s.hiccupCount = 0;
+            s.playAlongReactTimer = 0;
+            s.playAlongReactKind = 'none';
             s.moteActive = false;
             s.moteAlpha = 0;
-            s.idleCooldown = 6.0 + Math.random() * 6.0;
+            s.idleBubble.active = false;
+            s.idleBubble.alpha = 0;
+            s.idleCooldown = (6.0 + Math.random() * 6.0) * this.getStagePersonality().tempoMul;
           }
         }
 
         pickNextIdleAnimation() {
           const s = this.state;
-          const weights = IDLE_ANIMS.map((name) => {
-            if (name === s.lastIdleAnim) return 0;
-            let w = 1.0;
-            if (name === 'sideEye') {
+          const personality = this.getStagePersonality();
+          const lastTwo = s.idleHistory.slice(-2);
+          const olderTwo = s.idleHistory.slice(-4, -2);
+          const unengaged = s.simTime - s.lastInteractTime >= 22;
+
+          const weights = IDLE_ANIMS.map((name, idx) => {
+            if (name === s.lastIdleAnim || lastTwo.includes(name)) return 0;
+            let w = idx < 8 ? 1.25 : 0.85;
+            if (personality.favored.includes(name)) w *= 1.35;
+
+            if (name === 'tinySneeze') {
+              if (s.cleanliness < 78 || s.messSpots.length > 0) w += 0.65;
+            } else if (name === 'bigStretch') {
+              if (s.energy > 45 && s.energy < 85) w += 0.5;
+              if (s.yawnTimer > 0) w += 0.4;
+            } else if (name === 'glassPress') {
+              if (unengaged || s.affection < 58) w += 0.85;
+              if (s.affection > 70) w += 0.35;
+            } else if (name === 'mochiLoaf') {
+              if (s.energy < 55 || s.happiness > 70) w += 0.65;
+            } else if (name === 'bubbleDream') {
+              if (s.happiness > 60) w += 0.6;
+            } else if (name === 'happyHum') {
+              if (s.happiness > 68 && s.miffedTimer <= 0) w += 0.85;
+              if (s.miffedTimer > 0) w *= 0.3;
+            } else if (name === 'rimPeek') {
+              if (unengaged || s.affection < 55) w += 0.75;
+            } else if (name === 'hiccupFit') {
+              if (s.eatTimer > 0 || s.hunger > 75) w += 0.7;
+            } else if (name === 'sideEye') {
               if (s.miffedTimer > 0 || s.annoyance > 0.25) w += 0.75;
               if (s.affection > 70) w += 0.35;
             } else if (name === 'moteStalk') {
@@ -1567,19 +2044,24 @@
               if (s.energy > 72 && s.happiness > 65) w += 0.9;
               if (s.energy < 35) w -= 0.5;
             }
-            return Math.max(0.35, w);
+
+            w = Math.max(0.25, w);
+            if (olderTwo.includes(name)) w *= 0.25;
+            return w;
           });
 
           const total = weights.reduce((acc, w) => acc + w, 0);
-          let pick = Math.random() * total;
-          for (let i = 0; i < IDLE_ANIMS.length; i++) {
-            pick -= weights[i];
-            if (pick <= 0) return IDLE_ANIMS[i];
+          if (total > 0) {
+            let pick = Math.random() * total;
+            for (let i = 0; i < IDLE_ANIMS.length; i++) {
+              pick -= weights[i];
+              if (pick <= 0) return IDLE_ANIMS[i];
+            }
           }
-          return IDLE_ANIMS.find((n) => n !== s.lastIdleAnim) || IDLE_ANIMS[0];
+          return IDLE_ANIMS.find((n) => n !== s.lastIdleAnim && !lastTwo.includes(n)) || IDLE_ANIMS[0];
         }
 
-        triggerIdleAnimation(name = null) {
+        triggerIdleAnimation(name = null, manualPreview = false) {
           const s = this.state;
           if (s.isSleeping) {
             this.toggleSleep(false);
@@ -1597,24 +2079,71 @@
 
           s.idleAnim = chosen;
           s.lastIdleAnim = chosen;
+          s.idleHistory.push(chosen);
+          if (s.idleHistory.length > 4) {
+            s.idleHistory.splice(0, s.idleHistory.length - 4);
+          }
+          s.pendingIdleChain = null;
+          s.idleManualPreview = Boolean(manualPreview);
           s.idlePhaseTime = 0;
           s.idleDir = Math.random() > 0.5 ? 1 : -1;
+          s.idlePurrLevel = 0;
+          s.idleStepFlags = {};
+          s.humBeatIndex = 0;
+          s.hiccupCount = 0;
+          s.playAlongReactTimer = 0;
+          s.playAlongReactKind = 'none';
           s.zoneReactTimer = 0;
           s.zoneReactKind = 'none';
           s.glassTapTimer = 0;
           s.eyeWinceTimer = 0;
           s.yawnTimer = 0;
           s.startleTimer = 0;
+          s.petHeat = 0;
+          s.tickleHeat = 0;
+          s.praiseTimer = 0;
+          s.groomTimer = 0;
+          s.eatTimer = 0;
+          s.dizzyTimer = 0;
+          s.welcomeTimer = 0;
+          s.groggyWakeTimer = 0;
+          s.mouthState = 'none';
+          s.mouthTimer = 0;
+          s.microCueTimer = 0;
+          s.microCueKind = 'none';
+          s.sighTimer = 0;
           s.napJolted = false;
           s.shakeBursted = false;
           s.sideEyeBlinked = false;
           s.moteActive = false;
           s.motePounced = false;
           s.zoomieBounces = 0;
+          s.idleBubble.active = false;
+          s.idleBubble.alpha = 0;
+          s.idleBubble.popped = false;
+          s.idleBubble.popByUser = false;
 
-          if (chosen === 'sideEye') {
+          const vol = s.idleManualPreview ? 1.0 : 0.58;
+
+          if (chosen === 'tinySneeze') {
+            s.idleDuration = 4.1;
+          } else if (chosen === 'bigStretch') {
+            s.idleDuration = 4.6;
+          } else if (chosen === 'glassPress') {
+            s.idleDuration = 5.0;
+          } else if (chosen === 'mochiLoaf') {
+            s.idleDuration = 6.4;
+          } else if (chosen === 'bubbleDream') {
+            s.idleDuration = 5.6;
+          } else if (chosen === 'happyHum') {
+            s.idleDuration = 4.8;
+          } else if (chosen === 'rimPeek') {
+            s.idleDuration = 5.2;
+          } else if (chosen === 'hiccupFit') {
+            s.idleDuration = 4.5;
+          } else if (chosen === 'sideEye') {
             s.idleDuration = 4.4;
-            this.audio.playSassyTrill();
+            this.audio.playSassyTrill(vol);
           } else if (chosen === 'moteStalk') {
             s.idleDuration = 5.2;
             s.moteActive = true;
@@ -1623,17 +2152,17 @@
             s.moteVx = -s.idleDir * 15;
             s.moteVy = 8;
             s.moteAlpha = 0;
-            this.audio.playCuriousChirp();
+            this.audio.playCuriousChirp(vol);
           } else if (chosen === 'fluffShake') {
             s.idleDuration = 3.2;
           } else if (chosen === 'microNap') {
             s.idleDuration = 4.8;
-            this.audio.playSoftSigh(false);
+            this.audio.playSoftSigh(false, vol);
           } else if (chosen === 'zoomieLap') {
             s.idleDuration = 4.2;
             s.zoomieStartAngle = Math.atan2(s.y - CENTER, s.x - CENTER);
             s.zoomieAngle = s.zoomieStartAngle;
-            this.audio.playSassyTrill();
+            this.audio.playSassyTrill(vol);
           }
 
           return chosen;
@@ -1655,14 +2184,436 @@
             forceGazeY: null,
             pupilTarget: null,
             eyeTargets: null,
+            zoomTarget: 1.0,
+            rimAllowanceTarget: 0,
+            purrLevel: 0,
           };
 
           if (!s.idleAnim) return out;
           s.idlePhaseTime += dt;
           const t = s.idlePhaseTime;
+          const vol = s.idleManualPreview ? 1.0 : 0.58;
           out.active = true;
 
-          if (s.idleAnim === 'sideEye') {
+          if (s.idleAnim === 'tinySneeze') {
+            if (t < 0.95) {
+              if (t >= 0.08 && !s.idleStepFlags.sniffle1) {
+                s.idleStepFlags.sniffle1 = true;
+                this.audio.playSniffle(vol);
+              }
+              const inh = smoothstep(0, 0.95, t);
+              out.targetTiltAdd = -s.idleDir * 0.14 * inh;
+              out.targetSxAdd = -0.06 * inh;
+              out.targetSyAdd = 0.09 * inh;
+              out.forceGazeX = 0;
+              out.forceGazeY = -0.34;
+              out.pupilTarget = 1.14;
+              out.eyeTargets = { ul: 0.32, ur: 0.32, ll: 0.38, lr: 0.38, tl: -0.1, tr: -0.1 };
+              if (t > 0.25 && s.mouthState === 'none') {
+                s.mouthState = 'chirp';
+                s.mouthTimer = 0.24;
+              }
+            } else if (t < 1.65) {
+              if (t >= 1.05 && !s.idleStepFlags.sniffle2) {
+                s.idleStepFlags.sniffle2 = true;
+                this.audio.playSniffle(vol * 0.9);
+              }
+              const wind = smoothstep(0.95, 1.65, t);
+              out.targetTiltAdd = -s.idleDir * (0.14 + wind * 0.06) + Math.sin(t * 44) * 0.018;
+              out.targetSxAdd = -0.09;
+              out.targetSyAdd = 0.13;
+              out.breathFreqMul = 0.2;
+              out.forceGazeX = 0;
+              out.forceGazeY = -0.38;
+              out.eyeTargets = { ul: 0.56, ur: 0.56, ll: 0.52, lr: 0.52, tl: 0.18, tr: 0.18 };
+            } else if (t < 2.45) {
+              if (!s.idleStepFlags.sneezed) {
+                s.idleStepFlags.sneezed = true;
+                this.addImpulse(s.idleDir * 35, -145, 2.0, -1.9);
+                s.tiltVel += s.idleDir * 5.0;
+                s.furFlareVel += 2.2;
+                s.furPuffBoost = Math.max(s.furPuffBoost, 0.95);
+                s.screenTremor = Math.max(s.screenTremor, 0.45);
+                this.spawnBurst(s.x, s.y, 'fluff', 8);
+                this.spawnBurst(s.x, s.y - 12, 'sparkle', 8);
+                this.audio.playTinySneeze(vol);
+                s.mouthState = 'chirp';
+                s.mouthTimer = 0.35;
+              }
+              out.targetTiltAdd = s.idleDir * 0.14 * Math.exp(-(t - 1.65) * 3.0);
+              out.eyeTargets = { ul: 1.0, ur: 1.0, ll: 0.72, lr: 0.72, tl: 0.24, tr: 0.24 };
+            } else {
+              if (!s.idleStepFlags.afterSigh) {
+                s.idleStepFlags.afterSigh = true;
+                this.queueBlink('double');
+                this.audio.playSoftSigh(true, vol * 0.72);
+                s.mouthState = 'smug';
+                s.mouthTimer = 0.7;
+              }
+              s.blush = Math.max(s.blush, 0.78);
+              out.eyeTargets = { ul: 0.14, ur: 0.14, ll: 0.24, lr: 0.24, tl: -0.06, tr: -0.06 };
+            }
+          } else if (s.idleAnim === 'bigStretch') {
+            if (t < 0.75) {
+              const c = smoothstep(0, 0.75, t);
+              out.targetSxAdd = 0.14 * c;
+              out.targetSyAdd = -0.15 * c;
+              out.breathFreqMul = 0.6;
+              out.eyeTargets = { ul: 0.34, ur: 0.34, ll: 0.30, lr: 0.30, tl: 0, tr: 0 };
+            } else if (t < 2.65) {
+              if (!s.idleStepFlags.stretchCoo) {
+                s.idleStepFlags.stretchCoo = true;
+                this.audio.playStretchCoo(vol);
+                this.addImpulse(0, -45, -1.2, 2.2);
+                s.mouthState = 'yawn';
+                s.mouthTimer = 1.45;
+              }
+              const hold = smoothstep(0.75, 1.15, t);
+              out.targetSxAdd = -0.15 * hold;
+              out.targetSyAdd = 0.24 * hold;
+              out.targetTiltAdd = Math.sin(t * 32) * 0.032 * hold;
+              out.breathFreqMul = 0.45;
+              out.eyeTargets = { ul: 1.0, ur: 1.0, ll: 0.55, lr: 0.55, tl: -0.08, tr: -0.08 };
+            } else if (t < 3.6) {
+              if (!s.idleStepFlags.stretchMelt) {
+                s.idleStepFlags.stretchMelt = true;
+                this.addImpulse(0, 35, 1.3, -1.4);
+                this.audio.playSoftSigh(true, vol * 0.78);
+                this.spawnBurst(s.x, s.y - 24, 'heart', 3);
+              }
+              out.targetSxAdd = 0.08;
+              out.targetSyAdd = -0.07;
+              s.blush = Math.max(s.blush, 0.52);
+              out.eyeTargets = { ul: 0.28, ur: 0.28, ll: 0.48, lr: 0.48, tl: -0.06, tr: -0.06 };
+            } else {
+              if (!s.idleStepFlags.stretchBlink) {
+                s.idleStepFlags.stretchBlink = true;
+                this.queueBlink('slow');
+              }
+              out.eyeTargets = { ul: 0.08, ur: 0.08, ll: 0.18, lr: 0.18, tl: 0, tr: 0 };
+            }
+          } else if (s.idleAnim === 'glassPress') {
+            if (t < 1.15) {
+              if (!s.idleStepFlags.glassChirp) {
+                s.idleStepFlags.glassChirp = true;
+                this.audio.playCuriousChirp(vol);
+              }
+              const app = smoothstep(0, 1.15, t);
+              out.zoomTarget = lerp(1.0, 1.18, app);
+              out.poiX = CENTER;
+              out.poiY = CENTER;
+              out.leanStrength = 0.35;
+              out.pupilTarget = lerp(1.05, 1.34, app);
+              out.forceGazeX = 0;
+              out.forceGazeY = 0.02;
+              out.eyeTargets = { ul: -0.12, ur: -0.12, ll: 0, lr: 0, tl: 0, tr: 0 };
+            } else if (t < 3.55 && !s.idleStepFlags.glassBooped) {
+              out.zoomTarget = 1.18;
+              out.poiX = CENTER;
+              out.poiY = CENTER;
+              out.leanStrength = 0.35;
+              out.pupilTarget = 1.34;
+              out.targetTiltAdd = Math.sin((t - 1.15) * 2.5) * 0.13;
+              out.forceGazeX = Math.sin((t - 1.15) * 2.1) * 0.16;
+              out.forceGazeY = 0.04;
+              out.breathFreqMul = 0.85;
+              out.breathDepthMul = 1.35;
+              out.eyeTargets = { ul: -0.10, ur: -0.10, ll: 0.06, lr: 0.06, tl: 0, tr: 0 };
+              if (t >= 1.45 && !s.idleStepFlags.fog1) {
+                s.idleStepFlags.fog1 = true;
+                this.audio.playSoftSigh(true, vol * 0.48);
+              }
+              if (t >= 1.25) {
+                const targetFog = t < 2.9 ? 0.85 : 0.62;
+                s.glassFog.alpha = clamp(lerp(s.glassFog.alpha, targetFog, dt * 4.2), 0, 0.90);
+                s.glassFog.x = s.x + Math.sin(s.tilt) * 8;
+                s.glassFog.y = s.y + bodyR * 0.22;
+                s.glassFog.r = lerp(s.glassFog.r, 48, dt * 4.0);
+              }
+            } else {
+              if (!s.idleStepFlags.glassPullback) {
+                s.idleStepFlags.glassPullback = true;
+                this.queueBlink('double');
+                this.addImpulse(0, 18, 0.6, -0.5);
+                this.spawnBurst(s.x, s.y - 26, 'heart', 4);
+                s.mouthState = 'smug';
+                s.mouthTimer = 0.85;
+              }
+              out.zoomTarget = 1.0;
+              out.pupilTarget = 1.12;
+              s.blush = Math.max(s.blush, 0.85);
+              s.glassFog.alpha = Math.max(0, s.glassFog.alpha - dt * 0.38);
+              out.eyeTargets = { ul: 0.16, ur: 0.16, ll: 0.34, lr: 0.34, tl: -0.06, tr: -0.06 };
+            }
+          } else if (s.idleAnim === 'mochiLoaf') {
+            const unloafStart = Math.max(2.0, s.idleDuration - 0.85);
+            if (t < 1.15) {
+              if (!s.idleStepFlags.loafStart) {
+                s.idleStepFlags.loafStart = true;
+                this.audio.playSoftSigh(true, vol * 0.65);
+              }
+              const melt = smoothstep(0, 1.15, t);
+              out.poiX = CENTER;
+              out.poiY = CENTER + 48;
+              out.leanStrength = 0.45 * melt;
+              out.targetSxAdd = 0.18 * melt;
+              out.targetSyAdd = -0.18 * melt;
+              out.breathFreqMul = 0.68;
+              out.breathDepthMul = 1.15;
+              out.eyeTargets = {
+                ul: lerp(0.18, 0.56, melt),
+                ur: lerp(0.18, 0.56, melt),
+                ll: 0.48 * melt,
+                lr: 0.48 * melt,
+                tl: -0.08,
+                tr: -0.08,
+              };
+            } else if (t < unloafStart) {
+              out.poiX = CENTER;
+              out.poiY = CENTER + 48;
+              out.leanStrength = 0.45;
+              out.targetSxAdd = 0.18;
+              out.targetSyAdd = -0.18;
+              out.targetTiltAdd = Math.sin((t - 1.15) * 1.45) * 0.045;
+              out.breathFreqMul = 0.62;
+              out.breathDepthMul = 1.25;
+              out.purrLevel = 0.28;
+              s.blush = Math.max(s.blush, 0.45);
+              if (t > 1.8 && !s.idleStepFlags.loafBlink1) {
+                s.idleStepFlags.loafBlink1 = true;
+                this.queueBlink('slow');
+              }
+              if (t > 4.1 && !s.idleStepFlags.loafBlink2) {
+                s.idleStepFlags.loafBlink2 = true;
+                this.queueBlink('slow');
+              }
+              if (Math.random() < dt * 1.2) {
+                this.spawnParticle(
+                  s.x + (Math.random() - 0.5) * 46,
+                  s.y - 26,
+                  'heart',
+                  (Math.random() - 0.5) * 14,
+                  -26 - Math.random() * 14
+                );
+              }
+              out.eyeTargets = { ul: 0.42, ur: 0.42, ll: 0.66, lr: 0.66, tl: -0.06, tr: -0.06 };
+            } else {
+              const un = smoothstep(unloafStart, s.idleDuration, t);
+              out.targetSxAdd = 0.18 * (1 - un);
+              out.targetSyAdd = -0.18 * (1 - un);
+              out.purrLevel = 0.28 * (1 - un);
+              out.eyeTargets = {
+                ul: 0.16 * (1 - un),
+                ur: 0.16 * (1 - un),
+                ll: 0.25 * (1 - un),
+                lr: 0.25 * (1 - un),
+                tl: 0,
+                tr: 0,
+              };
+            }
+          } else if (s.idleAnim === 'bubbleDream') {
+            if (t < 0.85) {
+              const puff = smoothstep(0, 0.85, t);
+              out.targetSxAdd = 0.08 * puff;
+              out.targetSyAdd = -0.05 * puff;
+              out.targetTiltAdd = -s.idleDir * 0.08 * puff;
+              out.eyeTargets = { ul: 0.24, ur: 0.24, ll: 0.32, lr: 0.32, tl: 0, tr: 0 };
+              if (t > 0.3 && s.mouthState === 'none') {
+                s.mouthState = 'chirp';
+                s.mouthTimer = 0.25;
+              }
+            } else if (t < 4.1) {
+              if (!s.idleStepFlags.bubbleBlown) {
+                s.idleStepFlags.bubbleBlown = true;
+                s.idleBubble = {
+                  active: true,
+                  x: s.x + s.idleDir * 24,
+                  y: s.y - 12,
+                  vx: s.idleDir * 22,
+                  vy: -26,
+                  r: 5,
+                  targetR: 20,
+                  alpha: 1,
+                  wobblePhase: 0,
+                  popped: false,
+                  popByUser: false,
+                };
+                this.audio.playBubbleBlow(vol);
+                this.addImpulse(-s.idleDir * 25, -35, -0.6, 0.7);
+              }
+              if (s.idleBubble.active) {
+                s.idleBubble.r = lerp(s.idleBubble.r, s.idleBubble.targetR, dt * 4.5);
+                s.idleBubble.wobblePhase += dt * 4.2;
+                s.idleBubble.vx += Math.sin(s.idleBubble.wobblePhase) * 14 * dt;
+                s.idleBubble.vy = lerp(s.idleBubble.vy, -14 + Math.cos(s.idleBubble.wobblePhase * 0.8) * 10, dt * 2.2);
+                s.idleBubble.x += s.idleBubble.vx * dt;
+                s.idleBubble.y += s.idleBubble.vy * dt;
+                const bdx = s.idleBubble.x - CENTER;
+                const bdy = s.idleBubble.y - CENTER;
+                const bd = hypot(bdx, bdy);
+                const maxBd = DISPLAY_RADIUS - 38;
+                if (bd > maxBd && bd > 0.01) {
+                  const nx = bdx / bd;
+                  const ny = bdy / bd;
+                  s.idleBubble.x = CENTER + nx * maxBd;
+                  s.idleBubble.y = CENTER + ny * maxBd;
+                  s.idleBubble.vx -= nx * 36;
+                  s.idleBubble.vy -= ny * 36;
+                }
+                out.poiX = s.idleBubble.x;
+                out.poiY = s.idleBubble.y;
+                out.leanStrength = 0.25;
+                out.targetTiltAdd = clamp((s.idleBubble.x - s.x) * 0.0022, -0.18, 0.18);
+              }
+              out.pupilTarget = 1.28;
+              out.eyeTargets = { ul: -0.08, ur: -0.08, ll: 0.06, lr: 0.06, tl: 0, tr: 0 };
+            } else {
+              if (!s.idleStepFlags.bubblePopped) {
+                s.idleStepFlags.bubblePopped = true;
+                if (s.idleBubble.active) {
+                  s.idleBubble.active = false;
+                  s.idleBubble.popped = true;
+                  this.spawnBurst(s.idleBubble.x, s.idleBubble.y, 'sparkle', 10);
+                  this.audio.playBubblePop(vol);
+                }
+                this.addImpulse(0, -95, -1.1, 1.4);
+                s.mouthState = 'giggle';
+                s.mouthTimer = 0.7;
+                this.spawnBurst(s.x, s.y - 24, 'heart', 3);
+              }
+              s.blush = Math.max(s.blush, 0.65);
+              out.pupilTarget = 1.25;
+              out.eyeTargets = { ul: 0.14, ur: 0.14, ll: 0.56, lr: 0.56, tl: -0.06, tr: -0.06 };
+            }
+          } else if (s.idleAnim === 'happyHum') {
+            const HUM_NOTES = [523.25, 587.33, 659.25, 783.99, 659.25, 783.99];
+            const HUM_BEATS = [0.30, 0.90, 1.55, 2.25, 3.05, 3.75];
+            while (s.humBeatIndex < HUM_BEATS.length && t >= HUM_BEATS[s.humBeatIndex]) {
+              const i = s.humBeatIndex;
+              s.humBeatIndex += 1;
+              this.audio.playSoftHumNote(HUM_NOTES[i], vol);
+              this.addImpulse((i % 2 === 0 ? -1 : 1) * 28, -58, -0.6, 0.8);
+              this.spawnParticle(
+                s.x + (i % 2 === 0 ? -24 : 24),
+                s.y - bodyR * 0.72,
+                'note',
+                i % 2 === 0 ? -18 : 18,
+                -44 - Math.random() * 18
+              );
+              s.mouthState = 'chirp';
+              s.mouthTimer = 0.26;
+            }
+            out.targetTiltAdd = Math.sin(t * 4.4) * 0.11;
+            out.targetSxAdd = Math.sin(t * 8.8) * 0.045;
+            out.targetSyAdd = -Math.sin(t * 8.8) * 0.045;
+            out.breathFreqMul = 1.25;
+            out.pupilTarget = 1.20;
+            s.blush = Math.max(s.blush, 0.52);
+            if (t < 4.2) {
+              out.eyeTargets = { ul: 0.22, ur: 0.22, ll: 0.54, lr: 0.54, tl: -0.06, tr: -0.06 };
+            } else {
+              if (!s.idleStepFlags.humEndBlink) {
+                s.idleStepFlags.humEndBlink = true;
+                this.queueBlink('slow');
+              }
+              out.eyeTargets = { ul: 0.10, ur: 0.10, ll: 0.20, lr: 0.20, tl: 0, tr: 0 };
+            }
+          } else if (s.idleAnim === 'rimPeek') {
+            if (t < 1.0 && !s.idleStepFlags.peekPopped) {
+              const duck = smoothstep(0, 1.0, t);
+              out.rimAllowanceTarget = 54;
+              out.poiX = CENTER;
+              out.poiY = CENTER + 125 * duck;
+              out.leanStrength = 1.0;
+              out.targetSxAdd = 0.08 * duck;
+              out.targetSyAdd = -0.07 * duck;
+              out.forceGazeX = 0;
+              out.forceGazeY = -0.22;
+              out.pupilTarget = 1.25;
+              out.eyeTargets = { ul: 0.08, ur: 0.08, ll: 0.25, lr: 0.25, tl: 0, tr: 0 };
+            } else if (t < 3.55 && !s.idleStepFlags.peekPopped) {
+              if (t >= 1.35 && !s.idleStepFlags.peekChirp) {
+                s.idleStepFlags.peekChirp = true;
+                this.audio.playCuriousChirp(vol);
+              }
+              out.rimAllowanceTarget = 54;
+              out.poiX = CENTER + Math.sin((t - 1.0) * 2.2) * 24;
+              out.poiY = CENTER + 125;
+              out.leanStrength = 1.0;
+              out.targetSxAdd = 0.07;
+              out.targetSyAdd = -0.06;
+              out.targetTiltAdd = Math.sin((t - 1.0) * 2.2) * 0.12;
+              out.forceGazeX = Math.sin((t - 1.0) * 2.6) * 0.72;
+              out.forceGazeY = -0.30;
+              out.pupilTarget = 1.32;
+              out.eyeTargets = { ul: -0.10, ur: -0.10, ll: 0.34, lr: 0.34, tl: 0, tr: 0 };
+            } else {
+              if (!s.idleStepFlags.peekSprung) {
+                s.idleStepFlags.peekSprung = true;
+                if (!s.idleStepFlags.peekPopped) {
+                  this.addImpulse(0, -185, -1.5, 2.0);
+                  this.audio.playBoop(1.30, vol);
+                  this.spawnBurst(s.x, s.y - 24, 'heart', 4);
+                  this.spawnBurst(s.x, s.y - 14, 'sparkle', 6);
+                }
+                s.mouthState = 'chirp';
+                s.mouthTimer = 0.65;
+              }
+              out.rimAllowanceTarget = 0;
+              out.poiX = CENTER;
+              out.poiY = CENTER;
+              out.leanStrength = 0.2;
+              s.blush = Math.max(s.blush, 0.76);
+              out.pupilTarget = 1.24;
+              out.eyeTargets = { ul: -0.08, ur: -0.08, ll: 0.22, lr: 0.22, tl: 0, tr: 0 };
+            }
+          } else if (s.idleAnim === 'hiccupFit') {
+            const HICCUP_TIMES = [0.45, 1.55, 2.70];
+            const HICCUP_PITCHES = [0.96, 1.08, 1.22];
+            while (s.hiccupCount < HICCUP_TIMES.length && t >= HICCUP_TIMES[s.hiccupCount]) {
+              const i = s.hiccupCount;
+              s.hiccupCount += 1;
+              this.addImpulse((i % 2 === 0 ? -1 : 1) * 32, -115, -1.2, 1.4);
+              s.tiltVel += (i % 2 === 0 ? -1 : 1) * 3.8;
+              this.audio.playHiccupSqueak(HICCUP_PITCHES[i], vol);
+              this.spawnBurst(s.x, s.y - 26, 'sparkle', 3);
+              s.mouthState = 'chirp';
+              s.mouthTimer = 0.24;
+              this.queueBlink('single');
+            }
+            if (t < 3.25) {
+              const lastIdx = Math.max(0, s.hiccupCount - 1);
+              const dtSince = s.hiccupCount > 0 ? t - HICCUP_TIMES[lastIdx] : 99;
+              if (dtSince >= 0 && dtSince < 0.28) {
+                out.pupilTarget = 0.85;
+                out.eyeTargets = { ul: -0.14, ur: -0.14, ll: 0, lr: 0, tl: 0, tr: 0 };
+              } else {
+                const sideDir = s.hiccupCount % 2 === 0 ? 1 : -1;
+                out.targetTiltAdd = sideDir * 0.13;
+                out.forceGazeX = sideDir * 0.35;
+                out.forceGazeY = -0.15;
+                out.eyeTargets =
+                  sideDir > 0
+                    ? { ul: 0.28, ur: 0.04, ll: 0.14, lr: 0.04, tl: 0.20, tr: -0.06 }
+                    : { ul: 0.04, ur: 0.28, ll: 0.04, lr: 0.14, tl: -0.06, tr: 0.20 };
+              }
+            } else if (t < 3.9) {
+              out.targetSxAdd = 0.06;
+              out.targetSyAdd = 0.03;
+              out.breathFreqMul = 0.25;
+              out.eyeTargets = { ul: 0.18, ur: 0.18, ll: 0.26, lr: 0.26, tl: 0, tr: 0 };
+            } else {
+              if (!s.idleStepFlags.hiccupRelieved) {
+                s.idleStepFlags.hiccupRelieved = true;
+                this.queueBlink('slow');
+                this.audio.playSoftSigh(true, vol * 0.72);
+                s.mouthState = 'smug';
+                s.mouthTimer = 0.65;
+              }
+              s.blush = Math.max(s.blush, 0.56);
+              out.eyeTargets = { ul: 0.12, ur: 0.12, ll: 0.28, lr: 0.28, tl: -0.04, tr: -0.04 };
+            }
+          } else if (s.idleAnim === 'sideEye') {
             if (t < 1.45) {
               out.forceGazeX = s.idleDir * 0.86;
               out.forceGazeY = -0.06;
@@ -1692,7 +2643,7 @@
               if (!s.sideEyeBlinked) {
                 s.sideEyeBlinked = true;
                 this.queueBlink('slow');
-                this.audio.playSoftSigh(true);
+                this.audio.playSoftSigh(true, vol);
               }
               out.forceGazeX = s.idleDir * 0.2;
               out.forceGazeY = 0;
@@ -1730,7 +2681,7 @@
                 this.addImpulse(clamp(pdx * 3.6, -240, 240), clamp(pdy * 3.6 - 70, -240, 120), -1.8, 2.1);
                 this.spawnBurst(s.moteX, s.moteY, 'sparkle', 8);
                 this.spawnBurst(s.moteX, s.moteY, 'fluff', 3);
-                this.audio.playPounceWhoosh();
+                this.audio.playPounceWhoosh(vol);
                 s.moteActive = false;
                 s.moteAlpha = 0;
                 s.mouthState = 'chirp';
@@ -1759,7 +2710,7 @@
                 s.cleanliness = clamp(s.cleanliness + 1.5, 0, 100);
                 this.spawnBurst(s.x, s.y, 'fluff', 9);
                 this.spawnBurst(s.x, s.y, 'sparkle', 6);
-                this.audio.playFurShake();
+                this.audio.playFurShake(vol);
               }
               out.targetTiltAdd = Math.sin(t * 42) * 0.22;
               out.targetSxAdd = 0.04 * Math.sin(t * 36);
@@ -1769,7 +2720,7 @@
               s.furFlare = 0.16 + 0.07 * Math.sin(t * 36);
               s.furPuffBoost = Math.max(s.furPuffBoost, 0.85);
               s.screenTremor = Math.max(s.screenTremor, 0.45);
-              out.eyeTargets = { ul: 0.98, ur: 0.98, ll: 0.68, lr: 0.68, tl: 0.28, tr: 0.28 };
+              out.eyeTargets = { ul: 0.99, ur: 0.99, ll: 0.68, lr: 0.68, tl: 0.28, tr: 0.28 };
             } else {
               out.targetSxAdd = 0.05;
               out.targetSyAdd = 0.05;
@@ -1805,7 +2756,7 @@
                 s.napJolted = true;
                 this.addImpulse(-s.idleDir * 45, -115, -1.2, 1.5);
                 this.queueBlink('double');
-                this.audio.playBoop(1.28);
+                this.audio.playBoop(1.28, vol);
               }
               out.pupilTarget = 1.16;
               out.eyeTargets = { ul: -0.14, ur: -0.14, ll: 0, lr: 0, tl: 0, tr: 0 };
@@ -1824,7 +2775,7 @@
             } else if (t < 3.0) {
               if (s.zoomieBounces === 0) {
                 s.zoomieBounces = 1;
-                this.audio.playPounceWhoosh();
+                this.audio.playPounceWhoosh(vol);
               }
               s.zoomieAngle += s.idleDir * dt * 5.8;
               const orbitR = Math.min(72, DISPLAY_RADIUS - bodyR - 20);
@@ -1845,7 +2796,7 @@
               if (lap > s.zoomieBounces && s.zoomieBounces < 4) {
                 s.zoomieBounces = lap;
                 this.addImpulse(Math.cos(s.zoomieAngle) * -90, Math.sin(s.zoomieAngle) * -90, 1.3, -1.2);
-                this.audio.playToyBounce(0.65);
+                this.audio.playToyBounce(0.65, vol);
               }
             } else {
               out.poiX = CENTER;
@@ -1859,19 +2810,548 @@
           }
 
           if (t >= s.idleDuration) {
+            const finishedName = s.idleAnim;
+            const wasManual = s.idleManualPreview;
             s.idleAnim = null;
             s.idlePhaseTime = 0;
+            s.idleDuration = 0;
+            s.idleManualPreview = false;
+            s.idlePurrLevel = 0;
+            s.idleStepFlags = {};
+            s.humBeatIndex = 0;
+            s.hiccupCount = 0;
             s.moteActive = false;
             s.moteAlpha = 0;
-            s.idleCooldown = 6.0 + Math.random() * 6.0;
+            s.idleBubble.active = false;
+            s.idleBubble.alpha = 0;
+
+            const chained = !wasManual && IDLE_CHAINS[finishedName];
+            const lastTwo = s.idleHistory.slice(-2);
+            if (chained && !lastTwo.includes(chained) && Math.random() < 0.25) {
+              s.pendingIdleChain = chained;
+              s.idleCooldown = 2.1 + Math.random() * 1.1;
+            } else {
+              s.pendingIdleChain = null;
+              const tempoMul = this.getStagePersonality().tempoMul;
+              s.idleCooldown = (7.0 + Math.random() * 8.0) * tempoMul;
+            }
           }
 
           return out;
         }
 
+        // --- Layer 1 Organic Micro-Life & Situational Awareness ---
+        updateSighs(dt) {
+          const s = this.state;
+          const isCalm =
+            s.isSleeping ||
+            (s.tickleHeat <= 0.15 &&
+              s.dizzyTimer <= 0 &&
+              s.idleAnim !== 'zoomieLap' &&
+              !s.holdActive &&
+              s.startleTimer <= 0);
+
+          if (s.sighTimer > 0) {
+            s.sighTimer = Math.max(0, s.sighTimer - dt);
+            const p = 1 - s.sighTimer / s.sighDuration;
+            if (p >= 0.4 && !s.sighExhalePlayed) {
+              s.sighExhalePlayed = true;
+              if (this.audio.canPlayAmbient(2200)) {
+                this.audio.playSoftSigh(true, 0.40);
+              }
+            }
+          } else if (isCalm && !s.idleAnim && !s.sleepDream) {
+            s.sighCooldown -= dt;
+            if (s.sighCooldown <= 0) {
+              s.sighCooldown = 14 + Math.random() * 12;
+              s.sighTimer = s.sighDuration;
+              s.sighExhalePlayed = false;
+            }
+          }
+        }
+
+        updateGazeAndMicroLife(dt, hasFocusTarget, idleOut) {
+          const s = this.state;
+          s.posturePhase += dt * (s.isSleeping ? 0.85 : 1.55);
+          s.pupilMicroPhase += dt * 3.1;
+          s.curiousTiltTimer = Math.max(0, s.curiousTiltTimer - dt);
+
+          if (!s.isSleeping && !hasFocusTarget && !idleOut.active && s.welcomeTimer <= 0) {
+            s.gazeHoldTimer -= dt;
+            if (s.gazeHoldTimer <= 0) {
+              s.gazeHoldTimer = 1.1 + Math.random() * 1.7;
+              const prevX = s.gazeFocusX;
+              const prevY = s.gazeFocusY;
+              const modes = ['wander', 'inspectRim', 'checkUser'];
+              if (s.hunger < 42) {
+                modes.push('lookUpTreat', 'lookUpTreat');
+              }
+              const nextMode = modes[Math.floor(Math.random() * modes.length)];
+              s.gazeMode = nextMode;
+
+              let nx = 0;
+              let ny = 0;
+              if (nextMode === 'checkUser') {
+                nx = (Math.random() - 0.5) * 0.08;
+                ny = -0.04;
+                if (Math.random() < 0.42) {
+                  this.queueBlink(s.affection > 58 ? 'slow' : 'single');
+                }
+                s.curiousTiltTarget = (Math.random() > 0.5 ? 1 : -1) * (0.06 + Math.random() * 0.07);
+                s.curiousTiltTimer = s.gazeHoldTimer;
+              } else if (nextMode === 'inspectRim') {
+                const ang = Math.random() * Math.PI * 2;
+                nx = Math.cos(ang) * 0.72;
+                ny = Math.sin(ang) * 0.56;
+                s.curiousTiltTarget = clamp(nx * 0.14, -0.14, 0.14);
+                s.curiousTiltTimer = s.gazeHoldTimer * 0.9;
+              } else if (nextMode === 'lookUpTreat') {
+                nx = (Math.random() - 0.5) * 0.34;
+                ny = -0.58 - Math.random() * 0.18;
+                s.curiousTiltTarget = clamp(nx * 0.18, -0.12, 0.12);
+                s.curiousTiltTimer = s.gazeHoldTimer;
+              } else {
+                nx = (Math.random() - 0.5) * 0.96;
+                ny = (Math.random() - 0.5) * 0.64;
+                if (Math.random() < 0.45) {
+                  s.curiousTiltTarget = clamp(nx * 0.11, -0.11, 0.11);
+                  s.curiousTiltTimer = s.gazeHoldTimer * 0.8;
+                }
+              }
+
+              const shift = hypot(nx - prevX, ny - prevY);
+              s.gazeFocusX = nx;
+              s.gazeFocusY = ny;
+              if (shift > 0.42 && Math.random() < 0.35) {
+                this.queueBlink('single');
+              }
+            }
+          }
+
+          const tiltTarget = s.curiousTiltTimer > 0 && !s.isSleeping ? s.curiousTiltTarget : 0;
+          s.curiousTilt = lerp(s.curiousTilt, tiltTarget, dt * 4.5);
+        }
+
+        triggerMicroCue(kind, manual = false) {
+          const s = this.state;
+          const valid = ['tummyRumble', 'sleepyBob', 'itchTwitch', 'radiantHum', 'sigh'];
+          if (!valid.includes(kind)) return false;
+
+          const vol = manual ? 0.78 : 0.42;
+          const allowAudio = manual || this.audio.canPlayAmbient(1800);
+
+          s.microCueKind = kind;
+          if (kind === 'sigh') {
+            s.sighTimer = s.sighDuration;
+            s.sighExhalePlayed = manual;
+            s.microCueTimer = s.sighDuration;
+            if (manual) {
+              this.audio.playSoftSigh(true, 0.72);
+            }
+            return true;
+          }
+
+          if (s.isSleeping) {
+            if (!manual) return false;
+            this.toggleSleep(false);
+          }
+
+          if (kind === 'tummyRumble') {
+            s.microCueTimer = 1.25;
+            s.curiousTiltTarget = -0.09;
+            s.curiousTiltTimer = 1.2;
+            this.addImpulse(0, 26, 0.75, -0.85);
+            s.mouthState = 'pout';
+            s.mouthTimer = 0.7;
+            if (allowAudio) this.audio.playTummyRumble(vol);
+          } else if (kind === 'sleepyBob') {
+            s.microCueTimer = 1.45;
+            s.curiousTiltTarget = (Math.random() > 0.5 ? 1 : -1) * 0.12;
+            s.curiousTiltTimer = 1.4;
+            this.addImpulse(0, 42, 0.55, -0.7);
+            this.queueBlink('slow');
+            if (allowAudio) this.audio.playSoftSigh(false, vol);
+          } else if (kind === 'itchTwitch') {
+            s.microCueTimer = 0.85;
+            const spotAngle = s.messSpots.length > 0 ? s.messSpots[0].ang : Math.random() * Math.PI * 2;
+            s.microShiverTimer = 0.55;
+            s.microShiverAngle = spotAngle;
+            s.furRippleAmp = 0.45;
+            s.furRipplePhase = 0;
+            s.furRippleAngle = spotAngle;
+            s.tiltVel += Math.cos(spotAngle) * 3.2;
+            if (allowAudio) this.audio.playFurShake(vol);
+          } else if (kind === 'radiantHum') {
+            s.microCueTimer = 1.4;
+            s.blush = Math.max(s.blush, 0.5);
+            this.addImpulse(0, -48, -0.45, 0.65);
+            this.spawnParticle(
+              s.x + (Math.random() - 0.5) * 28,
+              s.y - 42,
+              'note',
+              (Math.random() - 0.5) * 18,
+              -36
+            );
+            if (allowAudio) this.audio.playSoftHumNote(659.25, vol);
+          }
+          return true;
+        }
+
+        updateVitalMicroCues(dt, busy) {
+          const s = this.state;
+          if (s.microCueTimer > 0) {
+            s.microCueTimer = Math.max(0, s.microCueTimer - dt);
+            if (s.microCueTimer <= 0) {
+              s.microCueKind = 'none';
+            }
+          }
+
+          if (s.isSleeping || busy || s.idleAnim || s.welcomeTimer > 0) return;
+          s.microCueCooldown -= dt;
+          if (s.microCueCooldown <= 0) {
+            s.microCueCooldown = 9.0 + Math.random() * 8.0;
+            const pool = [];
+            if (s.hunger < 38) pool.push('tummyRumble');
+            if (s.energy < 36) pool.push('sleepyBob');
+            if (s.cleanliness < 72 || s.messSpots.length > 0) pool.push('itchTwitch');
+            if (s.happiness > 80 && s.affection > 72 && s.miffedTimer <= 0) pool.push('radiantHum');
+            if (pool.length > 0) {
+              const picked = pool[Math.floor(Math.random() * pool.length)];
+              this.triggerMicroCue(picked, false);
+            }
+          }
+        }
+
+        triggerWelcomeBack(source = 'return', force = false) {
+          const s = this.state;
+          if (!force && s.welcomeCooldown > 0) return false;
+          s.welcomeCooldown = 25;
+
+          if (s.isSleeping) {
+            s.dreamPurrTimer = Math.max(s.dreamPurrTimer, 1.8);
+            s.blush = Math.max(s.blush, 0.55);
+            this.spawnBurst(s.x, s.y - 26, 'heart', 3);
+            if (this.audio.canPlayAmbient(1200)) {
+              this.audio.playDreamMurmur(0.5);
+            }
+            return true;
+          }
+
+          this.cancelIdleAnimation();
+          s.welcomeTimer = 1.9;
+          s.gazeMode = 'checkUser';
+          s.gazeFocusX = 0;
+          s.gazeFocusY = -0.04;
+          s.gazeHoldTimer = 2.0;
+          s.blush = Math.max(s.blush, 0.78);
+          s.mouthState = 'chirp';
+          s.mouthTimer = 0.85;
+          this.addAnnoyance(-0.2);
+          this.addImpulse(0, -130, -1.4, 1.8);
+          this.spawnBurst(s.x, s.y - 28, 'heart', 5);
+          this.spawnBurst(s.x, s.y - 12, 'sparkle', 6);
+          this.audio.playWelcomeChirp(0.85);
+          return true;
+        }
+
+        // --- Sleep Dream Engine ---
+        pickNextSleepDream() {
+          const s = this.state;
+          const weights = SLEEP_DREAMS.map((name) => {
+            if (name === s.sleepDream) return 0;
+            let w = 1.0;
+            if (name === 'dreamBubble') w += s.hunger < 48 || s.happiness > 68 ? 0.65 : 0.3;
+            else if (name === 'cozySnuggle') w += s.affection > 60 ? 0.5 : 0.2;
+            else if (name === 'dreamTwitch') w += s.happiness > 55 ? 0.35 : 0.15;
+            return w;
+          });
+          const total = weights.reduce((acc, w) => acc + w, 0);
+          let pick = Math.random() * total;
+          for (let i = 0; i < SLEEP_DREAMS.length; i++) {
+            pick -= weights[i];
+            if (pick <= 0) return SLEEP_DREAMS[i];
+          }
+          return SLEEP_DREAMS[0];
+        }
+
+        triggerSleepDream(name = null, manualPreview = false) {
+          const s = this.state;
+          if (!s.isSleeping) {
+            this.toggleSleep(true);
+          }
+
+          let chosen = name;
+          if (!chosen || !SLEEP_DREAMS.includes(chosen)) {
+            if (SLEEP_DREAMS[s.sleepDreamCycleIndex % SLEEP_DREAMS.length] === s.sleepDream) {
+              s.sleepDreamCycleIndex = (s.sleepDreamCycleIndex + 1) % SLEEP_DREAMS.length;
+            }
+            chosen = SLEEP_DREAMS[s.sleepDreamCycleIndex % SLEEP_DREAMS.length];
+            s.sleepDreamCycleIndex = (s.sleepDreamCycleIndex + 1) % SLEEP_DREAMS.length;
+          }
+
+          s.sleepDream = chosen;
+          s.sleepDreamTime = 0;
+          s.sleepDreamFlags = {};
+          s.sleepDreamManualPreview = Boolean(manualPreview);
+          if (manualPreview) {
+            s.dreamPurrTimer = 0;
+          }
+
+          if (chosen === 'dreamBubble') {
+            s.sleepDreamDuration = 5.6;
+            const icon =
+              s.hunger < 48
+                ? 'starberry'
+                : s.affection > 65
+                  ? 'heart'
+                  : s.happiness > 65
+                    ? 'starball'
+                    : 'moon';
+            s.dreamBubble = {
+              active: true,
+              x: clamp(s.x + 68, 86, DISPLAY_SIZE - 86),
+              y: clamp(s.y - 82, 74, DISPLAY_SIZE - 120),
+              vx: 3,
+              vy: -5,
+              r: 24,
+              alpha: 0.05,
+              icon,
+              wobblePhase: 0,
+            };
+          } else {
+            s.dreamBubble.active = false;
+            s.dreamBubble.alpha = 0;
+            if (chosen === 'dreamTwitch') s.sleepDreamDuration = 2.8;
+            else if (chosen === 'cozySnuggle') s.sleepDreamDuration = 3.8;
+            else s.sleepDreamDuration = 3.2;
+          }
+
+          return chosen;
+        }
+
+        updateSleepDream(dt, bodyR) {
+          const s = this.state;
+          const out = { sxAdd: 0, syAdd: 0, tiltAdd: 0, purrLevel: 0 };
+          if (!s.isSleeping) {
+            if (s.sleepDream || s.dreamBubble.active) {
+              s.sleepDream = null;
+              s.sleepDreamTime = 0;
+              s.sleepDreamDuration = 0;
+              s.dreamBubble.active = false;
+              s.dreamBubble.alpha = 0;
+            }
+            return out;
+          }
+
+          if (!s.sleepDream) {
+            if (s.sleepDepth > 0.75) {
+              s.sleepDreamCooldown -= dt;
+              if (s.sleepDreamCooldown <= 0) {
+                const picked = this.pickNextSleepDream();
+                this.triggerSleepDream(picked, false);
+              }
+            }
+            return out;
+          }
+
+          s.sleepDreamTime += dt;
+          const t = s.sleepDreamTime;
+          const vol = s.sleepDreamManualPreview ? 0.85 : 0.42;
+          const allowAudio = s.sleepDreamManualPreview || this.audio.canPlayAmbient(1800);
+
+          if (s.sleepDream === 'dreamBubble') {
+            if (!s.sleepDreamFlags.started) {
+              s.sleepDreamFlags.started = true;
+              if (allowAudio) this.audio.playDreamMurmur(vol);
+            }
+            if (s.dreamBubble.active) {
+              s.dreamBubble.wobblePhase += dt * 2.3;
+              s.dreamBubble.x = clamp(
+                s.dreamBubble.x + (Math.sin(s.dreamBubble.wobblePhase) * 7 + s.dreamBubble.vx) * dt,
+                82,
+                DISPLAY_SIZE - 82
+              );
+              s.dreamBubble.y = clamp(s.dreamBubble.y + s.dreamBubble.vy * dt, 70, DISPLAY_SIZE - 100);
+              if (t < 0.7) s.dreamBubble.alpha = clamp(t / 0.7, 0.05, 1);
+              else if (t < 4.6) s.dreamBubble.alpha = 1;
+              else s.dreamBubble.alpha = clamp(1 - (t - 4.6) / 1.0, 0, 1);
+            }
+            out.purrLevel = 0.24;
+            s.blush = Math.max(s.blush, 0.44);
+          } else if (s.sleepDream === 'dreamTwitch') {
+            const twitchTimes = [0.35, 1.10, 1.90];
+            for (let i = 0; i < twitchTimes.length; i++) {
+              if (t >= twitchTimes[i] && !s.sleepDreamFlags['tw' + i]) {
+                s.sleepDreamFlags['tw' + i] = true;
+                s.microShiverTimer = 0.42;
+                s.microShiverAngle = (i % 2 === 0 ? 0.5 : 2.6) + Math.random() * 0.4;
+                this.addImpulse((i % 2 === 0 ? 1 : -1) * 18, -22, 0.7, -0.6);
+                this.spawnBurst(s.x + (i % 2 === 0 ? 34 : -34), s.y - 18, 'sparkle', 3);
+                if (i === 1 && allowAudio) this.audio.playDreamMurmur(vol);
+              }
+            }
+          } else if (s.sleepDream === 'cozySnuggle') {
+            if (!s.sleepDreamFlags.snuggleFlip) {
+              s.sleepDreamFlags.snuggleFlip = true;
+              s.sleepCurlDir = -s.sleepCurlDir;
+              if (allowAudio) this.audio.playSoftSigh(true, vol * 0.85);
+              this.spawnParticle(s.x + 28, s.y - bodyR * 0.55, 'zzz', 12, -24);
+              this.spawnParticle(s.x - 18, s.y - bodyR * 0.48, 'heart', -8, -26);
+            }
+            const env = Math.sin(clamp(t / 3.8, 0, 1) * Math.PI);
+            out.tiltAdd = Math.sin(t * 4.2) * 0.08 * env;
+            out.sxAdd = 0.08 * env;
+            out.syAdd = -0.09 * env;
+            out.purrLevel = 0.22 * env;
+            s.blush = Math.max(s.blush, 0.42 * env);
+          } else if (s.sleepDream === 'sleepyMurmur') {
+            if (!s.sleepDreamFlags.murmurStart) {
+              s.sleepDreamFlags.murmurStart = true;
+              if (allowAudio) this.audio.playDreamMurmur(vol);
+              this.spawnParticle(s.x + 24, s.y - bodyR * 0.6, 'zzz', 14, -26);
+              this.spawnParticle(s.x + 40, s.y - bodyR * 0.44, 'zzz', 18, -22);
+            }
+            const wave = Math.sin(t * 3.8);
+            out.sxAdd = 0.045 * Math.max(0, wave);
+            out.syAdd = -0.04 * Math.max(0, wave);
+            s.furFlare = Math.max(s.furFlare, 0.06 * Math.max(0, wave));
+            out.purrLevel = 0.26;
+            if (t < 2.2) {
+              s.mouthState = 'chirp';
+              s.mouthTimer = 0.18;
+            }
+          }
+
+          if (t >= s.sleepDreamDuration) {
+            s.sleepDream = null;
+            s.sleepDreamTime = 0;
+            s.sleepDreamDuration = 0;
+            s.sleepDreamManualPreview = false;
+            s.dreamBubble.active = false;
+            s.dreamBubble.alpha = 0;
+            s.sleepDreamCooldown = 10 + Math.random() * 8;
+          }
+          return out;
+        }
+
+        // --- Play-Along Idle Prop Interactivity ---
+        tryInteractIdleProp(x, y) {
+          const s = this.state;
+          const bodyR = this.getStageSpec().baseRadius;
+
+          if (s.idleBubble.active && hypot(x - s.idleBubble.x, y - s.idleBubble.y) <= s.idleBubble.r + 28) {
+            this.recordInteraction();
+            s.idleBubble.active = false;
+            s.idleBubble.popped = true;
+            s.idleBubble.popByUser = true;
+            this.spawnBurst(s.idleBubble.x, s.idleBubble.y, 'sparkle', 12);
+            this.spawnBurst(s.idleBubble.x, s.idleBubble.y, 'heart', 4);
+            this.audio.playBubblePop(1.0);
+            this.audio.playGiggle();
+            this.addImpulse(0, -105, -1.2, 1.5);
+            s.happiness = clamp(s.happiness + 4, 0, 100);
+            s.affection = clamp(s.affection + 2.5, 0, 100);
+            s.blush = Math.max(s.blush, 0.72);
+            s.mouthState = 'giggle';
+            s.mouthTimer = 0.75;
+            if (s.idleAnim === 'bubbleDream') {
+              s.idleStepFlags.bubblePopped = true;
+              s.idlePhaseTime = Math.max(s.idlePhaseTime, 4.10);
+            }
+            this.save();
+            return true;
+          }
+
+          if (s.isSleeping && s.dreamBubble.active && hypot(x - s.dreamBubble.x, y - s.dreamBubble.y) <= s.dreamBubble.r + 26) {
+            this.recordInteraction();
+            s.dreamBubble.active = false;
+            s.dreamBubble.alpha = 0;
+            this.spawnBurst(s.dreamBubble.x, s.dreamBubble.y, 'sparkle', 9);
+            this.spawnBurst(s.dreamBubble.x, s.dreamBubble.y, 'heart', 4);
+            this.audio.playBubblePop(0.55);
+            s.dreamPurrTimer = 1.6;
+            s.affection = clamp(s.affection + 2, 0, 100);
+            s.happiness = clamp(s.happiness + 2, 0, 100);
+            s.blush = Math.max(s.blush, 0.58);
+            if (s.sleepDream === 'dreamBubble') {
+              s.sleepDream = null;
+              s.sleepDreamTime = 0;
+              s.sleepDreamDuration = 0;
+              s.sleepDreamCooldown = 10 + Math.random() * 6;
+            }
+            this.save();
+            return true;
+          }
+
+          if (!s.isSleeping && s.idleAnim === 'moteStalk' && s.moteActive && hypot(x - s.moteX, y - s.moteY) <= 34) {
+            this.recordInteraction();
+            s.moteActive = false;
+            s.moteAlpha = 0;
+            s.motePounced = true;
+            this.spawnBurst(s.moteX, s.moteY, 'sparkle', 9);
+            this.queueBlink('single');
+            s.mouthState = 'pout';
+            s.mouthTimer = 0.65;
+            s.idlePhaseTime = Math.max(s.idlePhaseTime, 4.0);
+            this.audio.playCuriousChirp(1.0);
+            return true;
+          }
+
+          if (
+            !s.isSleeping &&
+            s.idleAnim === 'glassPress' &&
+            s.idlePhaseTime >= 0.5 &&
+            s.idlePhaseTime < 3.4 &&
+            hypot(x - s.x, y - s.y) <= bodyR * 1.24 * Math.max(0.85, s.idleZoom || 1.0)
+          ) {
+            this.recordInteraction();
+            s.playAlongReactKind = 'glassBoop';
+            s.playAlongReactTimer = 1.45;
+            s.idleStepFlags.glassBooped = true;
+            s.idlePhaseTime = Math.max(s.idlePhaseTime, 3.55);
+            s.blush = 1.0;
+            s.affection = clamp(s.affection + 3, 0, 100);
+            s.happiness = clamp(s.happiness + 3, 0, 100);
+            this.addImpulse(0, 50, 1.0, -0.9);
+            this.spawnBurst(s.x, s.y - 24, 'heart', 5);
+            this.audio.playBoop(1.25, 1.0);
+            this.save();
+            return true;
+          }
+
+          if (
+            !s.isSleeping &&
+            s.idleAnim === 'rimPeek' &&
+            s.idlePhaseTime >= 0.9 &&
+            s.idlePhaseTime < 3.55 &&
+            hypot(x - s.x, y - s.y) <= bodyR * 1.28
+          ) {
+            this.recordInteraction();
+            s.idleStepFlags.peekPopped = true;
+            s.idleStepFlags.peekSprung = true;
+            s.idlePhaseTime = Math.max(s.idlePhaseTime, 3.55);
+            s.playAlongReactKind = 'peekPop';
+            s.playAlongReactTimer = 1.3;
+            s.affection = clamp(s.affection + 2.5, 0, 100);
+            s.happiness = clamp(s.happiness + 3, 0, 100);
+            s.blush = Math.max(s.blush, 0.85);
+            s.mouthState = 'chirp';
+            s.mouthTimer = 0.65;
+            this.addImpulse(0, -185, -1.5, 2.0);
+            this.spawnBurst(s.x, s.y - 24, 'heart', 4);
+            this.spawnBurst(s.x, s.y - 12, 'sparkle', 6);
+            this.audio.playWelcomeChirp(1.0);
+            this.save();
+            return true;
+          }
+
+          return false;
+        }
+
         // --- Menu Actions ---
         triggerFeed() {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) {
             this.toggleSleep(false);
@@ -1897,6 +3377,7 @@
 
         triggerPraise() {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) this.toggleSleep(false);
           s.affection = clamp(s.affection + 9, 0, 100);
@@ -1916,6 +3397,7 @@
 
         triggerGroom() {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) this.toggleSleep(false);
           s.cleanliness = 100;
@@ -1936,9 +3418,16 @@
           const s = this.state;
           const next = typeof forceState === 'boolean' ? forceState : !s.isSleeping;
           if (next === s.isSleeping) return;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           s.isSleeping = next;
           if (!next) {
+            s.sleepDream = null;
+            s.sleepDreamTime = 0;
+            s.sleepDreamDuration = 0;
+            s.sleepDreamManualPreview = false;
+            s.dreamBubble.active = false;
+            s.dreamBubble.alpha = 0;
             s.yawnTimer = 1.15;
             s.mouthState = 'yawn';
             s.mouthTimer = 1.15;
@@ -1954,6 +3443,8 @@
             s.zoneReactTimer = 0;
             s.eyeWinceTimer = 0;
             s.groggyWakeTimer = 0;
+            s.welcomeTimer = 0;
+            s.sleepDreamCooldown = 10 + Math.random() * 8;
           }
           this.audio.playSleepToggle(next);
           this.save();
@@ -1961,6 +3452,7 @@
 
         fastForward(hours = 2) {
           const s = this.state;
+          this.recordInteraction();
           this.advanceSimulationTime(hours * 3600);
           this.spawnBurst(s.x, s.y, 'sparkle', 8);
           this.audio.playBoop(1.35);
@@ -1970,6 +3462,7 @@
         // --- Edge-Swipe Toys ---
         spawnToyFromEdge(x, y, vx, vy) {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) this.toggleSleep(false);
           if (s.toys.length >= 2) s.toys.shift();
@@ -1993,6 +3486,7 @@
         // --- Direct Touch Gestures & New Touch Reactions ---
         handlePoke(x, y, zone = null) {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) {
             this.toggleSleep(false);
@@ -2090,7 +3584,13 @@
 
         handleRub(x, y, speed, isTickle, dt, zone = null) {
           const s = this.state;
-          this.cancelIdleAnimation();
+          this.recordInteraction();
+          const preserveMochiLoaf = !s.isSleeping && s.idleAnim === 'mochiLoaf' && !isTickle;
+          if (!preserveMochiLoaf) {
+            this.cancelIdleAnimation();
+          } else {
+            s.idleDuration = Math.min(9.8, Math.max(s.idleDuration, s.idlePhaseTime + 2.4));
+          }
           if (s.isSleeping) {
             if (isTickle) {
               this.toggleSleep(false);
@@ -2117,7 +3617,7 @@
           s.touchY = y;
           s.touchSpeed = speed;
 
-          if ((hitZone === 'eyeL' || hitZone === 'eyeR') && s.petHeat < 0.28 && !isTickle) {
+          if ((hitZone === 'eyeL' || hitZone === 'eyeR') && s.petHeat < 0.28 && !isTickle && !preserveMochiLoaf) {
             s.eyeWinceSide = hitZone === 'eyeL' ? -1 : 1;
             s.eyeWinceTimer = 0.45;
             s.zoneReactKind = 'eyeBoop';
@@ -2157,15 +3657,15 @@
             }
           } else {
             // Slow gentle rubbing / petting (anatomical zones enhance attitude & warmth)
-            let purrRate = 2.4;
+            let purrRate = preserveMochiLoaf ? 3.2 : 2.4;
             let meltRate = 0.35;
-            if (hitZone === 'cheekL' || hitZone === 'cheekR' || hitZone === 'chin') {
+            if (!preserveMochiLoaf && (hitZone === 'cheekL' || hitZone === 'cheekR' || hitZone === 'chin')) {
               s.zoneReactKind = 'cheekScritch';
               s.zoneReactTimer = 0.45;
               s.zoneReactSide = hitZone === 'cheekL' ? -1 : hitZone === 'cheekR' ? 1 : 0;
               purrRate = 3.2;
               meltRate = 0.55;
-            } else if (hitZone === 'crown') {
+            } else if (!preserveMochiLoaf && hitZone === 'crown') {
               s.zoneReactKind = 'crownPat';
               s.zoneReactTimer = 0.45;
               meltRate = 0.45;
@@ -2175,11 +3675,11 @@
             s.tickleHeat = Math.max(0, s.tickleHeat - dt * 2.2);
             s.affection = clamp(s.affection + dt * 6.5, 0, 100);
             s.happiness = clamp(s.happiness + dt * 5.0, 0, 100);
-            s.blush = clamp(s.blush + dt * 1.4, 0, 0.85);
+            s.blush = clamp(s.blush + dt * (preserveMochiLoaf ? 1.8 : 1.4), 0, preserveMochiLoaf ? 0.92 : 0.85);
             s.screenTremor = 0.25;
             this.addAnnoyance(-dt * meltRate);
 
-            if (Math.random() < dt * 4.8) {
+            if (Math.random() < dt * (preserveMochiLoaf ? 6.8 : 4.8)) {
               this.spawnParticle(
                 x + (Math.random() - 0.5) * 28,
                 y - 12,
@@ -2194,6 +3694,7 @@
 
         handleHold(x, y, dt) {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           s.touchX = x;
           s.touchY = y;
@@ -2275,6 +3776,7 @@
 
         handleFlick(x, y, dx, dy, speed) {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) {
             this.toggleSleep(false);
@@ -2309,6 +3811,7 @@
 
         handleGlassTap(x, y) {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
 
           if (s.simTime - s.lastGlassTapTime < 2.2) {
@@ -2371,6 +3874,7 @@
 
         handleSwirl(x, y, speed, dir, dt) {
           const s = this.state;
+          this.recordInteraction();
           this.cancelIdleAnimation();
           if (s.isSleeping) {
             if (speed > 360) {
@@ -2462,6 +3966,16 @@
             tl = -0.08;
             tr = -0.08;
             pupil = 1.18;
+          }
+
+          if (s.welcomeTimer > 0) {
+            ul = -0.08;
+            ur = -0.08;
+            ll = 0.22;
+            lr = 0.22;
+            tl = -0.06;
+            tr = -0.06;
+            pupil = 1.32;
           }
 
           if (s.groggyWakeTimer > 0) {
@@ -2576,6 +4090,22 @@
             }
           }
 
+          if (!s.isSleeping && s.sighTimer > 0 && (!idleOut || !idleOut.active || !idleOut.eyeTargets)) {
+            const p = 1 - s.sighTimer / s.sighDuration;
+            if (p >= 0.4) {
+              const ex = Math.sin(((p - 0.4) / 0.6) * Math.PI);
+              ul = clamp(ul + 0.16 * ex, -0.18, 0.92);
+              ur = clamp(ur + 0.16 * ex, -0.18, 0.92);
+              ll = clamp(ll + 0.12 * ex, 0, 0.85);
+              lr = clamp(lr + 0.12 * ex, 0, 0.85);
+            }
+          }
+
+          if (!s.isSleeping) {
+            const microMod = Math.sin(s.pupilMicroPhase) * 0.015 + Math.cos(s.pupilMicroPhase * 1.63) * 0.01;
+            pupil = clamp(pupil + microMod, 0.72, 1.38);
+          }
+
           return { ul, ur, ll, lr, tl, tr, pupil };
         }
 
@@ -2610,6 +4140,13 @@
           if (s.mouthTimer <= 0) s.mouthState = 'none';
           s.furPuffBoost = Math.max(0, s.furPuffBoost - dt * 1.3);
           s.screenTremor = Math.max(0, s.screenTremor - dt * 3.2);
+          s.welcomeTimer = Math.max(0, s.welcomeTimer - dt);
+          s.welcomeCooldown = Math.max(0, s.welcomeCooldown - dt);
+          s.playAlongReactTimer = Math.max(0, s.playAlongReactTimer - dt);
+          if (s.playAlongReactTimer <= 0) s.playAlongReactKind = 'none';
+          if (s.idleAnim !== 'glassPress') {
+            s.glassFog.alpha = Math.max(0, s.glassFog.alpha - dt * 0.45);
+          }
 
           // Attitude & new touch reaction timers
           s.miffedTimer = Math.max(0, s.miffedTimer - dt);
@@ -2646,25 +4183,20 @@
 
           s.blush = lerp(
             s.blush,
-            s.praiseTimer > 0
+            s.praiseTimer > 0 || (s.playAlongReactTimer > 0 && s.playAlongReactKind === 'glassBoop')
               ? 0.95
-              : s.petHeat > 0.25 || s.sassMeltTimer > 0
-                ? 0.65
-                : s.tickleHeat > 0.25
-                  ? 0.85
-                  : 0,
+              : s.welcomeTimer > 0
+                ? 0.85
+                : s.petHeat > 0.25 || s.sassMeltTimer > 0
+                  ? 0.65
+                  : s.tickleHeat > 0.25
+                    ? 0.85
+                    : 0,
             dt * 3.0
           );
 
-          // Continuous purr audio (petting, cozy hold melt, slow swirl bliss, or dream purr while sleeping)
-          const holdPurr = s.holdActive && !s.holdPopped && s.holdDuration < 1.15 ? s.holdSquish * 0.65 : 0;
-          const dreamPurr = s.isSleeping && s.dreamPurrTimer > 0 ? 0.34 : 0;
-          const purrLevel = Math.max(
-            s.petHeat > 0.2 ? Math.min(1, s.petHeat) : 0,
-            holdPurr,
-            dreamPurr
-          );
-          this.audio.updatePurr(purrLevel);
+          // Layer 1 organic sighs
+          this.updateSighs(dt);
 
           // Sleeping Zzz particles
           if (s.isSleeping && s.sleepDepth > 0.7 && Math.random() < dt * 0.85) {
@@ -2683,22 +4215,72 @@
             s.groomTimer > 0 ||
             s.eatTimer > 0 ||
             s.glassTapTimer > 0 ||
-            s.zoneReactTimer > 0;
+            s.zoneReactTimer > 0 ||
+            s.welcomeTimer > 0;
 
           if (!s.idleAnim) {
             if (!busy) {
               s.idleCooldown -= dt;
               if (s.idleCooldown <= 0) {
-                const picked = this.pickNextIdleAnimation();
-                this.triggerIdleAnimation(picked);
+                const chained = s.pendingIdleChain;
+                s.pendingIdleChain = null;
+                const lastTwo = s.idleHistory.slice(-2);
+                const picked =
+                  chained && IDLE_ANIMS.includes(chained) && !lastTwo.includes(chained)
+                    ? chained
+                    : this.pickNextIdleAnimation();
+                this.triggerIdleAnimation(picked, false);
               }
             } else {
               s.idleCooldown = Math.max(s.idleCooldown, 3.5);
             }
           }
 
-          // Update active idle animation choreography
+          // Update active idle animation choreography & sleep dreams
           const idleOut = this.updateIdleAnimation(dt, stage, bodyR);
+          const sleepDreamOut = this.updateSleepDream(dt, bodyR);
+          s.idlePurrLevel = idleOut.active ? (idleOut.purrLevel || 0) : 0;
+
+          const targetZoom = idleOut.active && idleOut.zoomTarget !== undefined ? idleOut.zoomTarget : 1.0;
+          s.idleZoom = lerp(s.idleZoom, targetZoom, dt * 6.5);
+
+          const targetRim = idleOut.active && idleOut.rimAllowanceTarget !== undefined ? idleOut.rimAllowanceTarget : 0;
+          s.idleRimAllowance = lerp(s.idleRimAllowance, targetRim, dt * (targetRim > s.idleRimAllowance ? 5.5 : 7.5));
+
+          // Vital micro-cues & gentle neglect glass tap
+          this.updateVitalMicroCues(dt, busy);
+          if (!s.isSleeping && !busy && !s.idleAnim && s.welcomeTimer <= 0) {
+            if (s.simTime - s.lastInteractTime >= 32 || s.affection < 42) {
+              s.neglectCueCooldown -= dt;
+              if (s.neglectCueCooldown <= 0) {
+                s.neglectCueCooldown = 35 + Math.random() * 12;
+                const rx = CENTER + (Math.random() - 0.5) * 90;
+                const ry = CENTER + 65 + Math.random() * 35;
+                if (s.glassRipples.length > 6) s.glassRipples.shift();
+                s.glassRipples.push({ x: rx, y: ry, life: 0, maxLife: 0.85, color: '#b892ff' });
+                this.addImpulse((rx - s.x) * 0.45, (ry - s.y) * 0.45, -0.5, 0.65);
+                s.gazeFocusX = clamp((rx - s.x) / 120, -0.7, 0.7);
+                s.gazeFocusY = clamp((ry - s.y) / 120, -0.7, 0.7);
+                s.gazeHoldTimer = 1.6;
+                this.queueBlink('single');
+                if (this.audio.canPlayAmbient(1800)) {
+                  this.audio.playCuriousChirp(0.42);
+                }
+              }
+            }
+          }
+
+          // Continuous purr audio (petting, cozy hold melt, mochiLoaf, dream purr, or sleep dream)
+          const holdPurr = s.holdActive && !s.holdPopped && s.holdDuration < 1.15 ? s.holdSquish * 0.65 : 0;
+          const dreamPurr = s.isSleeping && s.dreamPurrTimer > 0 ? 0.34 : 0;
+          const purrLevel = Math.max(
+            s.petHeat > 0.2 ? Math.min(1, s.petHeat) : 0,
+            holdPurr,
+            dreamPurr,
+            !s.isSleeping ? s.idlePurrLevel : 0,
+            s.isSleeping ? sleepDreamOut.purrLevel || 0 : 0
+          );
+          this.audio.updatePurr(purrLevel);
 
           // Always-on subtle fur micro-shivers when awake and resting
           if (!s.isSleeping && !s.idleAnim && !s.holdActive) {
@@ -2775,8 +4357,9 @@
             leanStrength = 0.14;
           }
 
+          const homeMaxY = 68 + (idleOut.active && idleOut.rimAllowanceTarget ? idleOut.rimAllowanceTarget : 0);
           const targetHomeX = s.isSleeping ? CENTER : CENTER + clamp((poiX - CENTER) * leanStrength, -76, 76);
-          const targetHomeY = s.isSleeping ? CENTER + 18 : CENTER + 10 + clamp((poiY - CENTER) * leanStrength, -66, 68);
+          const targetHomeY = s.isSleeping ? CENTER + 22 : CENTER + 10 + clamp((poiY - CENTER) * leanStrength, -66, homeMaxY);
           s.homeX = lerp(s.homeX, targetHomeX, dt * (s.idleAnim === 'zoomieLap' ? 10 : 4.5));
           s.homeY = lerp(s.homeY, targetHomeY, dt * (s.idleAnim === 'zoomieLap' ? 10 : 4.5));
 
@@ -2791,9 +4374,13 @@
           s.y += s.vy * dt;
 
           // Keep puffball inside circular AMOLED glass with bouncy soft-body rim collision
-          const maxCenterDist = DISPLAY_RADIUS - bodyR - 14;
           const fromCenterX = s.x - CENTER;
           const fromCenterY = s.y - CENTER;
+          const rimAllow =
+            s.idleRimAllowance > 0.1 && fromCenterY > 0
+              ? s.idleRimAllowance * clamp(fromCenterY / bodyR, 0, 1)
+              : 0;
+          const maxCenterDist = DISPLAY_RADIUS - bodyR - 14 + rimAllow;
           const distFromCenter = hypot(fromCenterX, fromCenterY);
           if (distFromCenter > maxCenterDist) {
             const nx = fromCenterX / distFromCenter;
@@ -2807,16 +4394,52 @@
               const impact = clamp(vn / 260, 0.08, 0.3);
               s.scaleVx += Math.abs(ny) * impact * 4 - Math.abs(nx) * impact * 4;
               s.scaleVy += Math.abs(nx) * impact * 4 - Math.abs(ny) * impact * 4;
-              this.audio.playBoop(0.88);
+              if (s.idleAnim !== 'rimPeek' && vn > 25) {
+                this.audio.playBoop(0.88);
+              }
             }
           }
 
-          // Squash & stretch spring-damper (incorporates holdSquish & idle choreography)
-          const breathScale = Math.sin(s.breathPhase) * (s.isSleeping ? 0.032 : 0.022) * s.breathDepthMul;
+          // Squash & stretch spring-damper (incorporates breath wave, sigh, curled sleep posture, holdSquish & idle choreography)
+          let sighSxAdd = 0;
+          let sighSyAdd = 0;
+          let sighFlareAdd = 0;
+          if (s.sighTimer > 0) {
+            const p = 1 - s.sighTimer / s.sighDuration;
+            if (p < 0.4) {
+              const inh = Math.sin((p / 0.4) * Math.PI * 0.5);
+              sighSxAdd = -inh * 0.025;
+              sighSyAdd = inh * 0.045;
+              sighFlareAdd = inh * 0.025;
+            } else {
+              const ex = Math.sin(((p - 0.4) / 0.6) * Math.PI);
+              sighSxAdd = ex * 0.055;
+              sighSyAdd = -ex * 0.045;
+              sighFlareAdd = ex * 0.045;
+            }
+          }
+
+          const breathScale = this.sampleBreathWave(s.breathPhase) * (s.isSleeping ? 0.032 : 0.022) * s.breathDepthMul;
+          const sleepCurlSx = s.sleepDepth * 0.08 + sleepDreamOut.sxAdd;
+          const sleepCurlSy = -s.sleepDepth * 0.09 + sleepDreamOut.syAdd;
           const squishAddX = s.holdActive && !s.holdPopped ? s.holdSquish * 0.22 : 0;
           const squishAddY = s.holdActive && !s.holdPopped ? -s.holdSquish * 0.22 : 0;
-          const targetSx = 1 + breathScale + (s.petHeat > 0.25 ? 0.06 : 0) + squishAddX + idleOut.targetSxAdd;
-          const targetSy = 1 - breathScale * 0.85 - (s.petHeat > 0.25 ? 0.055 : 0) + squishAddY + idleOut.targetSyAdd;
+          const targetSx =
+            1 +
+            breathScale +
+            (s.petHeat > 0.25 ? 0.06 : 0) +
+            squishAddX +
+            sleepCurlSx +
+            sighSxAdd +
+            idleOut.targetSxAdd;
+          const targetSy =
+            1 -
+            breathScale * 0.85 -
+            (s.petHeat > 0.25 ? 0.055 : 0) +
+            squishAddY +
+            sleepCurlSy +
+            sighSyAdd +
+            idleOut.targetSyAdd;
           const kScale = 95;
           const dScale = 9.5;
           s.scaleVx += ((targetSx - s.scaleX) * kScale - s.scaleVx * dScale) * dt;
@@ -2824,8 +4447,16 @@
           s.scaleX = clamp(s.scaleX + s.scaleVx * dt, 0.70, 1.36);
           s.scaleY = clamp(s.scaleY + s.scaleVy * dt, 0.70, 1.36);
 
-          // Tilt spring (with cheek scritch lean & hold warning tremble)
-          let extraTilt = idleOut.targetTiltAdd;
+          // Tilt spring (with Layer 1 posture sway, curious tilts, sleep curl, cheek scritch & hold warning tremble)
+          const postureSway = !s.isSleeping
+            ? Math.sin(s.posturePhase * 0.37) * 0.022 + Math.cos(s.posturePhase * 0.61) * 0.014
+            : 0;
+          let extraTilt =
+            idleOut.targetTiltAdd +
+            postureSway +
+            s.curiousTilt +
+            s.sleepCurlDir * 0.065 * s.sleepDepth +
+            sleepDreamOut.tiltAdd;
           if (s.zoneReactTimer > 0 && s.zoneReactKind === 'cheekScritch') {
             extraTilt += s.zoneReactSide * 0.16;
           } else if (s.zoneReactKind === 'holdWarn' && s.holdActive) {
@@ -2843,7 +4474,11 @@
           s.furLagX = clamp(s.furLagX + s.furLagVx * dt, -16, 16);
           s.furLagY = clamp(s.furLagY + s.furLagVy * dt, -16, 16);
 
-          const targetFlare = (s.tickleHeat > 0.2 ? 0.09 : 0) + (s.miffedTimer > 0 ? 0.04 : 0) + Math.sin(s.breathPhase - 0.55) * 0.022;
+          const targetFlare =
+            (s.tickleHeat > 0.2 ? 0.09 : 0) +
+            (s.miffedTimer > 0 ? 0.04 : 0) +
+            this.sampleBreathWave(s.breathPhase - 0.55) * 0.022 +
+            sighFlareAdd;
           const kFlare = 115;
           const dFlare = 5.8;
           s.furFlareVel += ((targetFlare - s.furFlare) * kFlare - s.furFlareVel * dFlare + (s.scaleVx + s.scaleVy) * 0.08) * dt;
@@ -2852,32 +4487,44 @@
           s.furRippleAmp = Math.max(0, s.furRippleAmp - dt * 1.85);
           s.furRipplePhase += dt * 18;
 
-          // Micro-saccades for lifelike scanning eyes
-          const hasFocusTarget = s.foods.length > 0 || s.toys.length > 0 || s.touchActive || s.hoverActive || s.glassTapTimer > 0 || (idleOut.active && idleOut.forceGazeX !== null);
+          // Micro-saccades & Layer 1 intentional gaze fixation beats
+          const hasFocusTarget =
+            s.foods.length > 0 ||
+            s.toys.length > 0 ||
+            s.touchActive ||
+            s.hoverActive ||
+            s.glassTapTimer > 0 ||
+            s.welcomeTimer > 0 ||
+            (idleOut.active && idleOut.forceGazeX !== null);
+          this.updateGazeAndMicroLife(dt, hasFocusTarget, idleOut);
+
           s.saccadeTimer -= dt;
           if (s.saccadeTimer <= 0) {
             s.saccadeTimer = 0.48 + Math.random() * 1.45;
             if (!s.isSleeping && !hasFocusTarget) {
-              s.saccadeX = (Math.random() - 0.5) * 0.72;
-              s.saccadeY = (Math.random() - 0.5) * 0.44;
+              s.saccadeX = (Math.random() - 0.5) * 0.24;
+              s.saccadeY = (Math.random() - 0.5) * 0.16;
             } else {
               s.saccadeX = 0;
               s.saccadeY = 0;
             }
           }
 
-          // Eye gaze tracking (supports swirl eye-tracking, idle overrides, & micro-saccades)
+          // Eye gaze tracking (supports welcome eye contact, swirl eye-tracking, idle overrides, gaze beats & micro-saccades)
           let gx = clamp((poiX - s.x) / 135, -1, 1);
           let gy = clamp((poiY - s.y) / 135, -1, 1);
-          if (s.zoneReactTimer > 0 && (s.zoneReactKind === 'swirlBliss' || s.zoneReactKind === 'swirlWoozy')) {
+          if (s.welcomeTimer > 0) {
+            gx = 0;
+            gy = -0.04;
+          } else if (s.zoneReactTimer > 0 && (s.zoneReactKind === 'swirlBliss' || s.zoneReactKind === 'swirlWoozy')) {
             gx = Math.cos(s.swirlAngle) * 0.78;
             gy = Math.sin(s.swirlAngle) * 0.78;
           } else if (idleOut.active && idleOut.forceGazeX !== null) {
             gx = idleOut.forceGazeX;
             gy = idleOut.forceGazeY;
           } else if (!hasFocusTarget) {
-            gx = clamp(gx + s.saccadeX, -1, 1);
-            gy = clamp(gy + s.saccadeY, -1, 1);
+            gx = clamp(s.gazeFocusX + s.saccadeX, -1, 1);
+            gy = clamp(s.gazeFocusY + s.saccadeY, -1, 1);
           }
 
           s.gazeTargetX = s.isSleeping ? 0 : gx;
@@ -3046,6 +4693,10 @@
               p.vy += 180 * dt;
             } else if (p.type === 'zzz') {
               p.x += Math.sin(p.life * 4) * 12 * dt;
+            } else if (p.type === 'note') {
+              p.x += Math.sin(p.life * 5.5 + i) * 16 * dt;
+              p.vx *= 1 - dt * 1.6;
+              p.vy *= 1 - dt * 0.45;
             } else if (p.type === 'fluff') {
               p.vx *= 1 - dt * 2.6;
               p.vy = p.vy * (1 - dt * 1.9) + Math.sin(p.life * 5.2 + i) * 18 * dt;
@@ -3059,8 +4710,8 @@
           // Resolve high-level expression, aura & smooth per-eye lid targets
           this.resolveExpression();
           const eyeTargets = this.resolveEyeTargets(idleOut);
-          s.eyeUpperL = lerp(s.eyeUpperL, eyeTargets.ul, dt * 14);
-          s.eyeUpperR = lerp(s.eyeUpperR, eyeTargets.ur, dt * 14);
+          s.eyeUpperL = lerp(s.eyeUpperL, eyeTargets.ul, dt * (eyeTargets.ul >= 0.96 ? 28 : 14));
+          s.eyeUpperR = lerp(s.eyeUpperR, eyeTargets.ur, dt * (eyeTargets.ur >= 0.96 ? 28 : 14));
           s.eyeLowerL = lerp(s.eyeLowerL, eyeTargets.ll, dt * 14);
           s.eyeLowerR = lerp(s.eyeLowerR, eyeTargets.lr, dt * 14);
           s.eyeTiltL = lerp(s.eyeTiltL, eyeTargets.tl, dt * 14);
@@ -3074,7 +4725,19 @@
           s.auraMode = 'normal';
           if (s.isSleeping || s.sleepDepth > 0.65) {
             s.expression = 'sleeping';
-            s.mood = s.dreamPurrTimer > 0 ? 'Dream Purr' : 'Sleeping';
+            if (s.dreamPurrTimer > 0) {
+              s.mood = 'Dream Purr';
+            } else if (s.sleepDream === 'dreamBubble') {
+              s.mood = 'Dreaming...';
+            } else if (s.sleepDream === 'dreamTwitch') {
+              s.mood = 'Dream Twitch';
+            } else if (s.sleepDream === 'cozySnuggle') {
+              s.mood = 'Snuggling';
+            } else if (s.sleepDream === 'sleepyMurmur') {
+              s.mood = 'Sleepy Purr';
+            } else {
+              s.mood = 'Sleeping';
+            }
           } else if (s.dizzyTimer > 0) {
             s.expression = 'dizzy';
             s.mood = 'Dizzy!';
@@ -3087,10 +4750,14 @@
           } else if (s.praiseTimer > 0) {
             s.expression = 'affection';
             s.mood = 'Adored';
+          } else if (s.welcomeTimer > 0) {
+            s.expression = 'affection';
+            s.mood = 'Happy to See You!';
           } else if (s.petHeat > 0.25) {
             s.expression = 'happy';
             s.mood = s.zoneReactKind === 'swirlBliss' ? 'Hypnotized' : 'Purring';
             if (s.zoneReactKind === 'swirlBliss') s.auraMode = 'bliss';
+            if (s.idleAnim === 'mochiLoaf') s.auraMode = 'cozy';
           } else if (s.startleTimer > 0) {
             s.expression = 'startled';
             s.mood = 'Surprised!';
@@ -3108,6 +4775,34 @@
           } else if (s.zoneReactTimer > 0 && s.zoneReactKind === 'glassInspect') {
             s.expression = 'curious';
             s.mood = 'Inspecting';
+          } else if (s.playAlongReactTimer > 0 && s.playAlongReactKind === 'glassBoop') {
+            s.expression = 'affection';
+            s.mood = 'Blushing!';
+          } else if (s.idleAnim === 'tinySneeze') {
+            s.expression = 'curious';
+            s.mood = s.idlePhaseTime < 1.65 ? 'Achoo...?' : s.idlePhaseTime < 2.45 ? 'Achoo!' : 'Bless Me';
+          } else if (s.idleAnim === 'bigStretch') {
+            s.expression = 'curious';
+            s.mood = 'Big Stretch';
+          } else if (s.idleAnim === 'glassPress') {
+            s.expression = 'curious';
+            s.mood = s.idlePhaseTime >= 3.55 ? 'Blushing!' : 'Up Close';
+          } else if (s.idleAnim === 'mochiLoaf') {
+            s.expression = 'curious';
+            s.mood = 'Mochi Loaf';
+            s.auraMode = 'cozy';
+          } else if (s.idleAnim === 'bubbleDream') {
+            s.expression = 'curious';
+            s.mood = 'Bubbles!';
+          } else if (s.idleAnim === 'happyHum') {
+            s.expression = 'curious';
+            s.mood = 'Humming';
+          } else if (s.idleAnim === 'rimPeek') {
+            s.expression = 'curious';
+            s.mood = s.idlePhaseTime >= 3.55 ? 'Peek-a-Boo!' : 'Peeking';
+          } else if (s.idleAnim === 'hiccupFit') {
+            s.expression = 'curious';
+            s.mood = 'Hic!';
           } else if (s.idleAnim === 'moteStalk') {
             s.expression = 'curious';
             s.mood = 'Stalking';
@@ -3124,6 +4819,12 @@
             s.expression = 'miffed';
             s.mood = 'Miffed';
             s.auraMode = 'miffed';
+          } else if (s.microCueTimer > 0 && s.microCueKind === 'tummyRumble') {
+            s.expression = 'hungry';
+            s.mood = 'Tummy Rumble';
+          } else if (s.microCueTimer > 0 && s.microCueKind === 'sleepyBob') {
+            s.expression = 'sleepy';
+            s.mood = 'Sleepy';
           } else if (s.foods.length > 0 || s.hunger < 30) {
             s.expression = 'hungry';
             s.mood = s.foods.length > 0 ? 'Ooh, Treat!' : 'Hungry';
@@ -3577,8 +5278,9 @@
 
         drawDynamicFurLocks(ctx, s, stage, bodyR) {
           const locks = s.isSleeping ? this.furLocks.sleep : this.furLocks.awake;
-          const touchLocalX = s.touchActive ? (s.touchX - s.x) / s.scaleX : 9999;
-          const touchLocalY = s.touchActive ? (s.touchY - s.y) / s.scaleY : 9999;
+          const zoom = Math.max(0.5, s.idleZoom || 1.0);
+          const touchLocalX = s.touchActive ? (s.touchX - s.x) / (s.scaleX * zoom) : 9999;
+          const touchLocalY = s.touchActive ? (s.touchY - s.y) / (s.scaleY * zoom) : 9999;
           const swaySpeed = s.isSleeping ? 1.4 : s.tickleHeat > 0.2 ? 9.5 : 2.8;
           const swayAmp = s.tickleHeat > 0.2 ? 0.14 : 0.042;
           const spriteRatio = bodyR / this.furRefR;
@@ -3702,7 +5404,7 @@
 
           // Ambient aura halo (standard for non-reference/sleep, plus subtle mood tint shifts)
           if (!this.portrait?.reference || s.isSleeping || s.auraMode !== 'normal') {
-            const haloRadius = bodyR * (1.92 + Math.sin(s.breathPhase) * 0.05 + s.furFlare * 0.25);
+            const haloRadius = bodyR * (1.92 + this.sim.sampleBreathWave(s.breathPhase) * 0.05 + s.furFlare * 0.25);
             const haloGrad = ctx.createRadialGradient(s.x - bodyR * 0.1, s.y - bodyR * 0.12, bodyR * 0.4, s.x, s.y, haloRadius);
             if (s.isSleeping) {
               haloGrad.addColorStop(0, PALETTE.haloSleep);
@@ -3713,6 +5415,9 @@
             } else if (s.auraMode === 'bliss') {
               haloGrad.addColorStop(0, 'rgba(184, 146, 255, 0.26)');
               haloGrad.addColorStop(0.55, 'rgba(157, 123, 255, 0.08)');
+            } else if (s.auraMode === 'cozy') {
+              haloGrad.addColorStop(0, 'rgba(255, 138, 204, 0.28)');
+              haloGrad.addColorStop(0.55, 'rgba(244, 93, 184, 0.10)');
             } else {
               haloGrad.addColorStop(0, 'rgba(232, 102, 206, 0.25)');
               haloGrad.addColorStop(0.55, 'rgba(200, 80, 192, 0.07)');
@@ -3728,7 +5433,7 @@
           ctx.save();
           ctx.translate(s.x + tremX, s.y + tremY);
           ctx.rotate(s.tilt);
-          ctx.scale(s.scaleX, s.scaleY);
+          ctx.scale(s.scaleX * s.idleZoom, s.scaleY * s.idleZoom);
 
           const spriteRatio = (bodyR / this.furRefR) * (1 + s.furPuffBoost * 0.05);
           const drawSize = this.furSpriteSpan * spriteRatio;
@@ -3831,12 +5536,15 @@
 
           ctx.restore();
 
-          // Draw falling treats, edge-swipe toys, & phantom dust mote
+          // Draw falling treats, edge-swipe toys, phantom dust mote, & idle/sleep props
           this.drawFoods(ctx, s);
           this.drawToys(ctx, s);
           this.drawPhantomMote(ctx, s);
+          this.drawIdleBubble(ctx, s);
+          this.drawDreamBubble(ctx, s, bodyR);
+          this.drawGlassFog(ctx, s);
 
-          // Draw floating hearts, sparkles, crumbs, fluff wisps, Zzz
+          // Draw floating hearts, sparkles, crumbs, notes, fluff wisps, Zzz
           this.drawParticles(ctx, s);
 
           // Minimal translucent radial HUD ring inside the circular rim
@@ -3895,6 +5603,193 @@
           ctx.restore();
         }
 
+        drawGlassFog(ctx, s) {
+          if (!s.glassFog || s.glassFog.alpha <= 0.01) return;
+          ctx.save();
+          ctx.globalAlpha = clamp(s.glassFog.alpha, 0, 0.95);
+          const fx = s.glassFog.x;
+          const fy = s.glassFog.y;
+          const fr = s.glassFog.r;
+          const puffs = [
+            { dx: 0, dy: 0, rx: fr * 1.32, ry: fr * 0.96, a: 0.68 },
+            { dx: -fr * 0.44, dy: fr * 0.14, rx: fr * 0.84, ry: fr * 0.64, a: 0.48 },
+            { dx: fr * 0.46, dy: fr * 0.10, rx: fr * 0.82, ry: fr * 0.62, a: 0.48 },
+            { dx: 0, dy: -fr * 0.28, rx: fr * 0.72, ry: fr * 0.52, a: 0.40 },
+          ];
+          for (const p of puffs) {
+            ctx.save();
+            ctx.translate(fx + p.dx, fy + p.dy);
+            ctx.scale(p.rx, p.ry);
+            const g = ctx.createRadialGradient(0, 0, 0.06, 0, 0, 1);
+            g.addColorStop(0, `rgba(248, 252, 255, ${p.a})`);
+            g.addColorStop(0.55, `rgba(224, 236, 255, ${p.a * 0.62})`);
+            g.addColorStop(1, 'rgba(224, 236, 255, 0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(0, 0, 1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+          [
+            [-0.38, 0.16, 2.2],
+            [0.30, 0.22, 1.8],
+            [0.06, -0.22, 1.6],
+            [-0.14, 0.36, 1.7],
+            [0.44, -0.05, 1.5],
+          ].forEach(([ox, oy, rad]) => {
+            ctx.beginPath();
+            ctx.arc(fx + ox * fr, fy + oy * fr, rad, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+
+        drawIdleBubble(ctx, s) {
+          const b = s.idleBubble;
+          if (!b || !b.active || b.alpha <= 0.01) return;
+          ctx.save();
+          ctx.globalAlpha = clamp(b.alpha, 0, 1);
+          ctx.translate(b.x, b.y);
+          const wob = Math.sin(b.wobblePhase) * 0.065;
+          ctx.scale(1 + wob, 1 - wob);
+
+          const g = ctx.createRadialGradient(-b.r * 0.28, -b.r * 0.28, b.r * 0.08, 0, 0, b.r);
+          g.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+          g.addColorStop(0.55, 'rgba(184, 146, 255, 0.16)');
+          g.addColorStop(0.84, 'rgba(255, 156, 227, 0.36)');
+          g.addColorStop(1, 'rgba(155, 232, 255, 0.72)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(255, 224, 248, 0.78)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.lineWidth = 2.0;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, 0, b.r * 0.72, Math.PI * 1.12, Math.PI * 1.48);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.beginPath();
+          ctx.arc(b.r * 0.34, b.r * 0.34, Math.max(1.5, b.r * 0.1), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        drawDreamBubble(ctx, s, bodyR) {
+          const d = s.dreamBubble;
+          if (!d || !d.active || d.alpha <= 0.01) return;
+          const r = d.r;
+
+          if (!this.dreamBubbleScratch) {
+            const off = document.createElement('canvas');
+            off.width = 256;
+            off.height = 256;
+            this.dreamBubbleScratch = off;
+            this.dreamBubbleCacheKey = '';
+          }
+
+          const cacheKey = `${d.icon}:${r.toFixed(1)}`;
+          if (this.dreamBubbleCacheKey !== cacheKey) {
+            this.dreamBubbleCacheKey = cacheKey;
+            const off = this.dreamBubbleScratch;
+            const sctx = off.getContext('2d');
+            sctx.setTransform(1, 0, 0, 1, 0, 0);
+            sctx.clearRect(0, 0, off.width, off.height);
+            sctx.scale(2, 2);
+            sctx.translate(64, 64);
+
+            const halo = sctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.65);
+            halo.addColorStop(0, 'rgba(184, 146, 255, 0.28)');
+            halo.addColorStop(1, 'rgba(184, 146, 255, 0)');
+            sctx.fillStyle = halo;
+            sctx.beginPath();
+            sctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
+            sctx.fill();
+
+            const lobes = [
+              { x: -r * 0.56, y: r * 0.08, rad: r * 0.54 },
+              { x: -r * 0.16, y: -r * 0.34, rad: r * 0.62 },
+              { x: r * 0.36, y: -r * 0.24, rad: r * 0.56 },
+              { x: r * 0.58, y: r * 0.12, rad: r * 0.50 },
+              { x: 0, y: r * 0.26, rad: r * 0.60 },
+            ];
+            sctx.strokeStyle = 'rgba(218, 188, 255, 0.85)';
+            sctx.lineWidth = 4.6;
+            for (const l of lobes) {
+              sctx.beginPath();
+              sctx.arc(l.x, l.y, l.rad, 0, Math.PI * 2);
+              sctx.stroke();
+            }
+            sctx.fillStyle = '#20123a';
+            for (const l of lobes) {
+              sctx.beginPath();
+              sctx.arc(l.x, l.y, l.rad, 0, Math.PI * 2);
+              sctx.fill();
+            }
+
+            if (d.icon === 'starberry') {
+              sctx.fillStyle = '#ffd27d';
+              this.drawStarPath(sctx, 0, 0, 5, r * 0.48, r * 0.23);
+              sctx.fill();
+            } else if (d.icon === 'heart') {
+              sctx.fillStyle = '#ff6ec7';
+              this.drawHeartPath(sctx, 0, -1, r * 0.42);
+              sctx.fill();
+            } else if (d.icon === 'starball') {
+              sctx.fillStyle = '#ff9ce3';
+              sctx.beginPath();
+              sctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+              sctx.fill();
+              sctx.fillStyle = '#ffd27d';
+              this.drawStarPath(sctx, 0, 0, 4, r * 0.28, r * 0.11);
+              sctx.fill();
+            } else {
+              sctx.fillStyle = '#e5d4ff';
+              sctx.beginPath();
+              sctx.arc(-1, 0, r * 0.40, 0, Math.PI * 2);
+              sctx.fill();
+              sctx.fillStyle = '#20123a';
+              sctx.beginPath();
+              sctx.arc(r * 0.16, -r * 0.08, r * 0.34, 0, Math.PI * 2);
+              sctx.fill();
+            }
+          }
+
+          ctx.save();
+          ctx.globalAlpha = clamp(d.alpha, 0, 1);
+
+          const startX = s.x + 28;
+          const startY = s.y - bodyR * 0.64;
+          [
+            { t: 0.28, r: 3.4 },
+            { t: 0.56, r: 5.2 },
+          ].forEach((dot) => {
+            const dx = lerp(startX, d.x - 10, dot.t);
+            const dy = lerp(startY, d.y + 14, dot.t);
+            ctx.fillStyle = '#241442';
+            ctx.beginPath();
+            ctx.arc(dx, dy, dot.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(235, 214, 255, 0.78)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(dx, dy, dot.r + 0.7, 0, Math.PI * 2);
+            ctx.stroke();
+          });
+
+          ctx.drawImage(this.dreamBubbleScratch, d.x - 64, d.y - 64, 128, 128);
+          ctx.restore();
+        }
+
         drawProceduralBloom(ctx, s, bodyR) {
           ctx.save();
           ctx.globalCompositeOperation = 'screen';
@@ -3939,8 +5834,9 @@
         }
 
         drawLiveReactiveFur(ctx, s, stage, bodyR) {
-          const touchLocalX = s.touchActive ? (s.touchX - s.x) / s.scaleX : 9999;
-          const touchLocalY = s.touchActive ? (s.touchY - s.y) / s.scaleY : 9999;
+          const zoom = Math.max(0.5, s.idleZoom || 1.0);
+          const touchLocalX = s.touchActive ? (s.touchX - s.x) / (s.scaleX * zoom) : 9999;
+          const touchLocalY = s.touchActive ? (s.touchY - s.y) / (s.scaleY * zoom) : 9999;
           const colors = this.getFurPalette(s.isSleeping);
           const { liveStrands } = this.sim.furLayers;
           const swaySpeed = s.isSleeping ? 1.2 : s.tickleHeat > 0.2 ? 8.0 : 2.4;
@@ -4043,10 +5939,16 @@
             s.blinkKind === 'slow' ||
             s.zoneReactKind === 'crownPat' ||
             s.zoneReactKind === 'cheekScritch' ||
-            s.zoneReactKind === 'swirlBliss';
+            s.zoneReactKind === 'swirlBliss' ||
+            s.idleAnim === 'bigStretch' ||
+            s.idleAnim === 'mochiLoaf' ||
+            s.idleAnim === 'happyHum' ||
+            s.sleepDream === 'dreamBubble' ||
+            s.welcomeTimer > 0;
           const isPinched =
             (s.zoneReactKind === 'eyeBoop' && side === s.zoneReactSide) ||
-            s.idleAnim === 'fluffShake';
+            s.idleAnim === 'fluffShake' ||
+            (s.idleAnim === 'tinySneeze' && s.idlePhaseTime >= 1.65 && s.idlePhaseTime < 2.45);
 
           if (isPinched) {
             ctx.lineWidth = 4.5;
@@ -4588,6 +6490,20 @@
               ctx.moveTo(-p.size, 0);
               ctx.quadraticCurveTo(0, -p.size * 0.72, p.size, p.size * 0.22);
               ctx.stroke();
+            } else if (p.type === 'note') {
+              const sNote = p.size;
+              ctx.strokeStyle = p.color;
+              ctx.lineWidth = 1.9;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.ellipse(-sNote * 0.25, sNote * 0.32, sNote * 0.34, sNote * 0.24, -0.35, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.beginPath();
+              ctx.moveTo(sNote * 0.05, sNote * 0.28);
+              ctx.lineTo(sNote * 0.05, -sNote * 0.58);
+              ctx.quadraticCurveTo(sNote * 0.56, -sNote * 0.42, sNote * 0.42, -sNote * 0.08);
+              ctx.stroke();
             } else {
               this.drawStarPath(ctx, 0, 0, 4, p.size, p.size * 0.35);
               ctx.fill();
@@ -4730,7 +6646,7 @@
             this.activePointerId !== null &&
             this.startedOnBody &&
             !this.edgeToySpawned &&
-            this.totalTravel < 18
+            this.totalTravel < 8
           ) {
             const elapsed = performance.now() - this.downTime;
             if (elapsed >= 300) {
@@ -4754,7 +6670,7 @@
           } catch (_) {}
 
           const s = this.sim.state;
-          const bodyR = this.sim.getStageSpec().baseRadius;
+          const bodyR = this.sim.getStageSpec().baseRadius * Math.max(0.85, s.idleZoom || 1.0);
           const distToBody = hypot(pt.x - s.x, pt.y - s.y);
 
           const now = performance.now();
@@ -4787,10 +6703,14 @@
           const pt = this.toLogical(e);
           const s = this.sim.state;
 
-          // Transient desktop hover eye tracking (decays when cursor rests so idle animations stay enabled)
+          // Transient desktop hover eye tracking + welcome-back greeting after prolonged unengaged period
           if (this.activePointerId === null) {
             if (hypot(pt.x - CENTER, pt.y - CENTER) <= DISPLAY_RADIUS) {
-              if (!s.hoverActive || hypot(pt.x - s.hoverX, pt.y - s.hoverY) > 1.0) {
+              const wasHover = s.hoverActive;
+              if (!wasHover && s.simTime - s.lastInteractTime >= 35 && s.welcomeCooldown <= 0) {
+                this.sim.triggerWelcomeBack('hover');
+              }
+              if (!wasHover || hypot(pt.x - s.hoverX, pt.y - s.hoverY) > 1.0) {
                 s.hoverActive = true;
                 s.hoverX = pt.x;
                 s.hoverY = pt.y;
@@ -4816,7 +6736,7 @@
           this.totalTravel += stepDist;
 
           // Cancel gentle hold melt if pointer transitions into a drag/pet
-          if (this.holdTriggered && this.totalTravel >= 18) {
+          if (this.holdTriggered && this.totalTravel >= 10) {
             this.sim.releaseHold();
             this.holdTriggered = false;
           }
@@ -4846,7 +6766,7 @@
           }
 
           const distToBody = hypot(pt.x - s.x, pt.y - s.y);
-          const bodyR = this.sim.getStageSpec().baseRadius;
+          const bodyR = this.sim.getStageSpec().baseRadius * Math.max(0.85, s.idleZoom || 1.0);
           if (distToBody < bodyR * 1.15) {
             this.crossedBody = true;
           }
@@ -4893,7 +6813,7 @@
           if (e.pointerId !== this.activePointerId) return;
           const pt = this.toLogical(e);
           const s = this.sim.state;
-          const bodyR = this.sim.getStageSpec().baseRadius;
+          const bodyR = this.sim.getStageSpec().baseRadius * Math.max(0.85, s.idleZoom || 1.0);
           const elapsed = performance.now() - this.downTime;
           const netDx = pt.x - this.downX;
           const netDy = pt.y - this.downY;
@@ -4915,7 +6835,9 @@
           ) {
             this.sim.handleFlick(pt.x, pt.y, netDx, netDy, flickSpeed);
           } else if (!this.edgeToySpawned && this.totalTravel < 16 && elapsed < 320) {
-            if (hypot(pt.x - s.x, pt.y - s.y) < bodyR * 1.22) {
+            if (this.sim.tryInteractIdleProp(pt.x, pt.y)) {
+              // Handled play-along prop or idle reaction tap
+            } else if (hypot(pt.x - s.x, pt.y - s.y) < bodyR * 1.22) {
               this.sim.handlePoke(pt.x, pt.y, this.downZone);
             } else if (hypot(pt.x - CENTER, pt.y - CENTER) <= DISPLAY_RADIUS) {
               this.sim.handleGlassTap(pt.x, pt.y);
@@ -4978,6 +6900,7 @@
         btnStats.setAttribute('aria-pressed', String(sim.state.showStatsHud));
         btnMute.setAttribute('aria-pressed', String(sim.state.muted));
         lblMute.textContent = sim.state.muted ? 'Muted' : 'Sound';
+        btnIdle.title = sim.state.isSleeping ? 'Preview next sleep dream' : 'Preview next idle animation';
       }
       syncMenuButtons();
 
@@ -5032,7 +6955,11 @@
       btnIdle.addEventListener('click', () => {
         audio.unlock();
         dismissHint();
-        sim.triggerIdleAnimation();
+        if (sim.state.isSleeping) {
+          sim.triggerSleepDream(null, true);
+        } else {
+          sim.triggerIdleAnimation(null, true);
+        }
         syncMenuButtons();
       });
 
@@ -5062,13 +6989,21 @@
       setInterval(() => sim.save(), 15000);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') {
+          sim.state.hiddenSinceWallMs = Date.now();
           sim.save();
         } else {
           const nowMs = Date.now();
+          const hiddenDurationSec =
+            sim.state.hiddenSinceWallMs > 0 ? Math.max(0, (nowMs - sim.state.hiddenSinceWallMs) / 1000) : 0;
           const missedSec = Math.max(0, (nowMs - sim.lastWallMs) / 1000);
+          sim.state.hiddenSinceWallMs = 0;
           sim.lastWallMs = nowMs;
           if (missedSec > 0.25) {
             sim.advanceSimulationTime(missedSec);
+            syncMenuButtons();
+          }
+          if (hiddenDurationSec >= 12 || missedSec >= 12) {
+            sim.triggerWelcomeBack('return');
             syncMenuButtons();
           }
         }
@@ -5095,6 +7030,9 @@
         get idleList() {
           return IDLE_ANIMS;
         },
+        get sleepDreamList() {
+          return SLEEP_DREAMS;
+        },
         get audioState() {
           return audio.ctx ? audio.ctx.state : 'uninitialized';
         },
@@ -5108,7 +7046,21 @@
         },
         fastForward: (h) => sim.fastForward(h),
         spawnToy: (x, y, vx, vy) => sim.spawnToyFromEdge(x, y, vx, vy),
-        triggerIdle: (name) => sim.triggerIdleAnimation(name),
+        triggerIdle: (name) => {
+          const res = sim.triggerIdleAnimation(name, true);
+          syncMenuButtons();
+          return res;
+        },
+        triggerSleepDream: (name) => {
+          if (!sim.state.isSleeping) sim.toggleSleep(true);
+          sim.state.sleepDepth = 1;
+          const res = sim.triggerSleepDream(name, true);
+          syncMenuButtons();
+          return res;
+        },
+        triggerMicroCue: (kind) => sim.triggerMicroCue(kind, true),
+        triggerWelcomeBack: (source = 'return') => sim.triggerWelcomeBack(source, true),
+        interactProp: (x, y) => sim.tryInteractIdleProp(x, y),
         glassTap: (x, y) => sim.handleGlassTap(x, y),
         flick: (dx, dy) => sim.handleFlick(sim.state.x, sim.state.y, dx, dy, 700),
         pokeZone: (zone) => sim.handlePoke(sim.state.x, sim.state.y, zone),
